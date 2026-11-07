@@ -30,7 +30,6 @@ export default function App() {
         </div>
       </div>
       <Featured />
-      <Featured />
       <HowItWorks />
       <Footer />
     </>
