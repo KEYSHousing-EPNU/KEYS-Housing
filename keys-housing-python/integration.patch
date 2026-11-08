@@ -1,0 +1,38 @@
+--- a/index.html
++++ b/index.html
+@@ -122,0 +123 @@
++${S(5,t('Route finder (BFS & UCS)','مخطط المسار (BFS و UCS)'),rfH())}
+@@ -139 +140,32 @@
+-document.getElementById('tb').onclick=()=>{document.documentElement.dataset.theme=th()?'light':'dark';try{localStorage.setItem('kt',th()?'dark':'light')}catch(e){}render()};document.getElementById('lb').onclick=()=>{ar=!ar;try{localStorage.setItem('k',ar?'ar':'en')}catch(e){}render()};scrollTo(0,0)}
++if(h=='ai')rf();document.getElementById('tb').onclick=()=>{document.documentElement.dataset.theme=th()?'light':'dark';try{localStorage.setItem('kt',th()?'dark':'light')}catch(e){}render()};document.getElementById('lb').onclick=()=>{ar=!ar;try{localStorage.setItem('k',ar?'ar':'en')}catch(e){}render()};scrollTo(0,0)}
++
++/* ---- Route finder: calls the Python BFS / UCS API (server.py) ---- */
++const RF={a:'apt-0',u:'uni-cairo',m:'bfs'};
++function rfH(){
++  const M=[['bfs','BFS — fewest transitions','BFS — أقل عدد انتقالات'],['ucs-cost','UCS — lowest cost','UCS — أقل تكلفة'],['ucs-time','UCS — fastest','UCS — الأسرع']];
++  return `<div class=g3><label>${t('From (apartment)','من (الشقة)')}<select id=rfa></select></label><label>${t('To (university)','إلى (الجامعة)')}<select id=rfu></select></label><label>${t('Method','الطريقة')}<select id=rfm>${M.map(x=>`<option value=${x[0]} ${RF.m==x[0]?'selected':''}>${t(x[1],x[2])}</option>`).join('')}</select></label></div><div id=rfo><p class=mu>${t('Loading…','جارٍ التحميل…')}</p></div>`;
++}
++async function rf(){
++  const nm=x=>ar?x.ar:x.name,MD={walk:['Walk','مشي'],metro:['Metro','مترو'],bus:['Bus','أتوبيس'],microbus:['Microbus','ميكروباص']};
++  const down=()=>{const o=document.getElementById('rfo');if(o)o.innerHTML=`<p class="msg bad">${t('Route service unavailable. Start the Python server (python server.py) and open the site from it.','خدمة المسارات غير متاحة. شغّل سيرفر بايثون (python server.py) وافتح الموقع منه.')}</p>`};
++  let L;
++  try{L=await (await fetch('/api/locations')).json()}catch(e){return down()}
++  const A=document.getElementById('rfa'),U=document.getElementById('rfu'),M=document.getElementById('rfm');
++  if(!A||!U||!M)return;                                  // user already left the page
++  const fill=(s,list,cur)=>s.innerHTML=list.map(n=>`<option value="${n.id}" ${n.id==cur?'selected':''}>${nm(n)}</option>`).join('');
++  fill(A,L.apartments,RF.a);fill(U,L.universities,RF.u);
++  const run=async()=>{
++    RF.a=A.value;RF.u=U.value;RF.m=M.value;
++    const o=document.getElementById('rfo');if(!o)return;
++    let r;
++    try{r=await (await fetch(`/api/route?from=${encodeURIComponent(RF.a)}&to=${encodeURIComponent(RF.u)}&method=${encodeURIComponent(RF.m)}`)).json()}catch(e){return down()}
++    if(!r.ok){o.innerHTML=`<p class="msg bad">${r.error.message}</p>`;return}
++    if(!r.found){o.innerHTML=`<p class="msg bad">${t('No route found between these locations.','لا يوجد مسار بين هذين المكانين.')}</p>`;return}
++    o.innerHTML=`<div class=pth style="margin-top:1rem">${r.path.map(x=>`<span>${nm(x)}</span>`).join('<i>→</i>')}</div>
++<div class=kp style="margin-top:1rem"><div><span class=mu>${t('Transitions','الانتقالات')}</span><div class=st>${r.steps}</div></div><div><span class=mu>${t('Cost (EGP)','التكلفة (ج.م)')}</span><div class=st>${r.total_cost}</div></div><div><span class=mu>${t('Time (min)','الوقت (دقيقة)')}</span><div class=st>${r.total_minutes}</div></div></div>
++<div style="margin-top:1rem">${r.legs.map((l,i)=>`<div class=rk><span class=nm>${i+1}</span><div style="flex:1"><b>${nm(l.from)} → ${nm(l.to)}</b><small class=mu style="display:block">${t(MD[l.mode][0],MD[l.mode][1])} · ${l.minutes} ${t('min','دقيقة')}</small></div><span class=sc>${l.cost} ${t('EGP','ج.م')}</span></div>`).join('')}</div>
++<p class=mu style="margin:.8rem 0 0;font-size:.8rem">${r.algorithm} (Python) · ${t('nodes explored','عقد تم فحصها')}: ${r.nodes_expanded} · ${t('Demo data — fares and times are sample values, not real information.','بيانات تجريبية — الأسعار والأوقات قيم نموذجية وليست حقيقية.')}</p>`;
++  };
++  [A,U,M].forEach(s=>s.onchange=run);
++  run();
++}
