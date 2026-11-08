@@ -1,0 +1,38 @@
+import { Routes, Route } from "react-router-dom";
+import Navbar from "./components/Navbar";
+import Footer from "./components/Footer";
+import Home from "./pages/Home";
+import Explore from "./pages/Explore";
+import Details from "./pages/Details";
+import Favorites from "./pages/Favorites";
+import Auth from "./pages/Auth";
+import AI from "./pages/AI";
+import How from "./pages/How";
+import About from "./pages/About";
+import Contact from "./pages/Contact";
+import Owner from "./pages/Owner";
+import NotFound from "./pages/NotFound";
+
+export default function App() {
+  return (
+    <>
+      <Navbar />
+      <Routes>
+        <Route path="/" element={<Home />} />
+        <Route path="/explore" element={<Explore />} />
+        <Route path="/apartment/:id" element={<Details />} />
+        <Route path="/favorites" element={<Favorites />} />
+        <Route path="/login" element={<Auth mode="login" />} />
+        <Route path="/forgot" element={<Auth mode="forgot" />} />
+        <Route path="/register" element={<Auth mode="register" />} />
+        <Route path="/ai" element={<AI />} />
+        <Route path="/how" element={<How />} />
+        <Route path="/about" element={<About />} />
+        <Route path="/contact" element={<Contact />} />
+        <Route path="/owner" element={<Owner />} />
+        <Route path="*" element={<NotFound />} />
+      </Routes>
+      <Footer />
+    </>
+  );
+}
