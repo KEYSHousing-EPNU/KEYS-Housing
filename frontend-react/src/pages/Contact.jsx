@@ -1,21 +1,193 @@
 import { useState } from "react";
-import { Router as WifiRouter } from "@lucasmarkes/hairline/react";
+import { Link, useLocation } from "react-router-dom";
 
 export default function Contact() {
-  const [sent, setSent] = useState(false);
+  const location = useLocation();
+
+  const propertyId = location.state?.propertyId;
+  const propertyTitle = location.state?.propertyTitle;
+
+  const [message, setMessage] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [result, setResult] = useState(null);
+
+  async function handleSubmit(e) {
+    e.preventDefault();
+    setError("");
+    setResult(null);
+
+    if (!propertyId) {
+      setError("Property information is missing. Please select a property first.");
+      return;
+    }
+
+    if (message.trim().length < 5) {
+      setError("Message must contain at least 5 characters.");
+      return;
+    }
+
+    try {
+      setLoading(true);
+
+      const response = await fetch("/api/contact-requests", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          student_id: 2,
+          property_id: Number(propertyId),
+          message: message.trim(),
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(
+          typeof data.detail === "string"
+            ? data.detail
+            : "Could not submit your request."
+        );
+      }
+
+      setResult(data.request);
+      setMessage("");
+    } catch (err) {
+      setError(err.message || "Something went wrong.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
   return (
-    <div className="w">
-      <div className="two">
-        <form className="cd" onSubmit={(e) => { e.preventDefault(); setSent(true); }}>
-          <h2>Contact us</h2>
-          <div className="gd"></div>
-          <label>Name<input required /></label>
-          <label>Email<input type="email" required /></label>
-          <label>Message<textarea rows="4" required></textarea></label>
-          {sent && <p className="msg">Message sent. We will reply soon.</p>}
-          <button className="b">Send</button>
-        </form>
-        <div className="hl-fig"><WifiRouter label="Router" /></div>
+    <div className="w" style={{ padding: "2rem 0 3rem" }}>
+      <div
+        className="cd"
+        style={{ maxWidth: "650px", margin: "0 auto", padding: "2rem" }}
+      >
+        <h2>Contact Property Owner</h2>
+
+        <p className="mu" style={{ margin: "0.7rem 0 1.5rem" }}>
+          Send a message to the owner about this property.
+        </p>
+
+        {!propertyId ? (
+          <>
+            <p className="mu">No property selected.</p>
+            <Link className="b" to="/explore">
+              Explore Properties
+            </Link>
+          </>
+        ) : (
+          <>
+            <div
+              style={{
+                padding: "1rem",
+                background: "var(--bg)",
+                border: "1px solid var(--g)",
+                borderRadius: "12px",
+                marginBottom: "1.5rem",
+              }}
+            >
+              <small className="mu">Selected property</small>
+              <h3>{propertyTitle || `Property #${propertyId}`}</h3>
+            </div>
+
+            {result ? (
+              <div
+                style={{
+                  padding: "1.2rem",
+                  borderRadius: "12px",
+                  background: "#e8f5ed",
+                  color: "#267447",
+                }}
+              >
+                <h3>Request submitted successfully!</h3>
+                <p style={{ marginTop: ".7rem" }}>
+                  Your request has been saved.
+                </p>
+
+                <p style={{ marginTop: ".7rem" }}>
+                  <strong>Request ID:</strong> {result.request_id}
+                </p>
+                <p>
+                  <strong>Owner:</strong> {result.owner_name}
+                </p>
+                <p>
+                  <strong>Owner Email:</strong> {result.owner_email}
+                </p>
+                <p>
+                  <strong>Status:</strong> {result.status}
+                </p>
+
+                <Link
+                  className="b"
+                  to={`/apartment/${propertyId}`}
+                  style={{ display: "inline-block", marginTop: "1rem" }}
+                >
+                  Back to Property
+                </Link>
+              </div>
+            ) : (
+              <form onSubmit={handleSubmit}>
+                <label
+                  style={{
+                    display: "block",
+                    fontWeight: 600,
+                    marginBottom: ".6rem",
+                  }}
+                >
+                  Your Message
+                </label>
+
+                <textarea
+                  rows="6"
+                  required
+                  minLength={5}
+                  maxLength={1000}
+                  value={message}
+                  onChange={(e) => setMessage(e.target.value)}
+                  placeholder="Hello, I am interested in this property. Could you please provide more details?"
+                  style={{
+                    width: "100%",
+                    padding: "1rem",
+                    border: "1px solid var(--g)",
+                    borderRadius: "10px",
+                    background: "var(--bg)",
+                    color: "var(--h)",
+                    font: "inherit",
+                    resize: "vertical",
+                  }}
+                />
+
+                <small className="mu">
+                  {message.length}/1000 characters
+                </small>
+
+                {error && (
+                  <p style={{ color: "#d32f2f", margin: "1rem 0" }}>
+                    {error}
+                  </p>
+                )}
+
+                <button
+                  type="submit"
+                  className="b blk"
+                  disabled={loading}
+                  style={{
+                    width: "100%",
+                    marginTop: "1rem",
+                    opacity: loading ? 0.7 : 1,
+                  }}
+                >
+                  {loading ? "Sending..." : "Send Contact Request"}
+                </button>
+              </form>
+            )}
+          </>
+        )}
       </div>
     </div>
   );

@@ -1,17 +1,83 @@
-import AptCard from "./AptCard";
-import { apartments } from "../data/apartments";
 
-const stats = [["1,200+", "Verified apartments"], ["8,500+", "Happy students"], ["94%", "Match accuracy"]];
+import { useEffect, useState } from "react";
+import AptCard from "./AptCard";
 
 export default function Featured() {
+  const [apartments, setApartments] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
+
+  useEffect(() => {
+    const fetchApartments = async () => {
+      try {
+        const response = await fetch("/api/properties");
+
+        if (!response.ok) {
+          throw new Error("Failed to fetch properties");
+        }
+
+        const data = await response.json();
+
+        const mappedData = data
+          .filter((p) => p.status === "Approved")
+          .map((p) => ({
+            id: p.property_id,
+            name: p.title,
+            area:
+              p.location?.district ||
+              p.location?.city ||
+              "Unknown",
+            beds: p.bedrooms,
+            price: Number(p.monthly_rent),
+            match: null,
+          }));
+
+        setApartments(mappedData.slice(0, 3));
+      } catch (err) {
+        setError(true);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchApartments();
+  }, []);
+
   return (
     <div className="w">
       <div className="g3">
-        {stats.map(([n, l]) => <div className="cd" key={l}><div className="st">{n}</div><span className="mu">{l}</span></div>)}
+        <div className="cd">
+          <div className="st">{apartments.length}</div>
+          <span className="mu">Featured apartments</span>
+        </div>
+
+        <div className="cd">
+          <div className="st">KEYS</div>
+          <span className="mu">Student housing platform</span>
+        </div>
+
+        <div className="cd">
+          <div className="st">AI</div>
+          <span className="mu">Smart recommendations</span>
+        </div>
       </div>
+
       <div className="sec">
         <h2>Featured apartments</h2>
-        <div className="g3">{apartments.slice(0, 3).map((a) => <AptCard key={a.id} a={a} />)}</div>
+
+        {loading ? (
+          <p className="mu">Loading apartments...</p>
+        ) : error ? (
+          <p className="mu">Unable to load apartments.</p>
+        ) : apartments.length > 0 ? (
+          <div className="g3">
+            {apartments.map((a) => (
+              <AptCard key={a.id} a={a} />
+            ))}
+          </div>
+        ) : (
+          <p className="mu">No approved apartments available yet.</p>
+        )}
       </div>
     </div>
   );

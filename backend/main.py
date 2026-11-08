@@ -1,4 +1,5 @@
-
+from fastapi import FastAPI, HTTPException
+from pydantic import BaseModel, Field
 from fastapi import FastAPI, HTTPException # type: ignore
 from fastapi.middleware.cors import CORSMiddleware # type: ignore
 from typing import Optional
@@ -13,6 +14,10 @@ app = FastAPI(
     description="Student Housing Platform API",
     version="1.0.0"
 )
+class ContactRequestCreate(BaseModel):
+    student_id: int = 2
+    property_id: int
+    message: str = Field(..., min_length=5, max_length=1000)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -539,6 +544,105 @@ def merge_sort_properties():
         raise HTTPException(
             status_code=500,
             detail=f"Merge sort failed: {str(error)}"
+        )
+
+    finally:
+        if conn is not None:
+            conn.close()
+@app.post("/api/contact-requests")
+def create_contact_request(data: ContactRequestCreate):
+    conn = None
+
+    try:
+        conn = get_connection()
+        cursor = conn.cursor()
+
+        # 1. Validate student
+        cursor.execute("""
+            SELECT UserID, FullName
+            FROM Users
+            WHERE UserID = ?
+              AND Role = 'Student'
+              AND IsActive = 1
+        """, (data.student_id,))
+
+        student = cursor.fetchone()
+
+        if not student:
+            raise HTTPException(
+                status_code=404,
+                detail="Active student account not found"
+            )
+
+        # 2. Validate property and get owner
+        cursor.execute("""
+            SELECT
+                p.PropertyID,
+                p.Title,
+                p.OwnerID,
+                u.FullName AS OwnerName,
+                u.Email AS OwnerEmail
+            FROM Properties p
+            INNER JOIN Users u
+                ON p.OwnerID = u.UserID
+            WHERE p.PropertyID = ?
+              AND p.Status = 'Approved'
+              AND u.Role = 'Owner'
+              AND u.IsActive = 1
+        """, (data.property_id,))
+
+        property_data = cursor.fetchone()
+
+        if not property_data:
+            raise HTTPException(
+                status_code=404,
+                detail="Approved property or active owner not found"
+            )
+
+        # 3. Save contact request
+        cursor.execute("""
+            INSERT INTO ContactRequests
+                (StudentID, PropertyID, Message)
+            OUTPUT INSERTED.RequestID, INSERTED.Status, INSERTED.CreatedAt
+            VALUES (?, ?, ?)
+        """, (
+            data.student_id,
+            data.property_id,
+            data.message.strip()
+        ))
+
+        saved_request = cursor.fetchone()
+        conn.commit()
+
+        return {
+            "message": "Contact request submitted successfully",
+            "request": {
+                "request_id": saved_request.RequestID,
+                "student_id": data.student_id,
+                "student_name": student.FullName,
+                "property_id": property_data.PropertyID,
+                "property_title": property_data.Title,
+                "owner_id": property_data.OwnerID,
+                "owner_name": property_data.OwnerName,
+                "owner_email": property_data.OwnerEmail,
+                "message": data.message.strip(),
+                "status": saved_request.Status,
+                "created_at": saved_request.CreatedAt.isoformat()
+            }
+        }
+
+    except HTTPException:
+        if conn is not None:
+            conn.rollback()
+        raise
+
+    except Exception as error:
+        if conn is not None:
+            conn.rollback()
+
+        raise HTTPException(
+            status_code=500,
+            detail=f"Could not submit contact request: {str(error)}"
         )
 
     finally:
