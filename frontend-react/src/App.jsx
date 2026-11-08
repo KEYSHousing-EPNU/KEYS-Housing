@@ -1,36 +1,37 @@
-import { Lockers } from "@lucasmarkes/hairline/react";
+import { Routes, Route } from "react-router-dom";
 import Navbar from "./components/Navbar";
-import Featured from "./components/Featured";
-import HowItWorks from "./components/HowItWorks";
 import Footer from "./components/Footer";
+import Home from "./pages/Home";
+import Explore from "./pages/Explore";
+import Details from "./pages/Details";
+import Favorites from "./pages/Favorites";
+import Auth from "./pages/Auth";
+import AI from "./pages/AI";
+import How from "./pages/How";
+import About from "./pages/About";
+import Contact from "./pages/Contact";
+import Owner from "./pages/Owner";
+import NotFound from "./pages/NotFound";
+
 export default function App() {
   return (
     <>
       <Navbar />
-      <div className="hero">
-        <div className="hi">
-          <div>
-            <span className="eyebrow">Student housing marketplace</span>
-            <h1>Find the Right Place. Make the Right Choice.</h1>
-            <div className="gd"></div>
-            <p>Verified apartments, smart matching and clear costs — all in one place.</p>
-            <div className="sb">
-              <input placeholder="University or area…" />
-              <button className="b">Search</button>
-            </div>
-            <div className="tr">
-              <span>✔ Verified owners</span>
-              <span>✔ No hidden fees</span>
-              <span>✔ Smart scoring</span>
-            </div>
-          </div>
-          <div className="hl-fig">
-            <Lockers label="Apartment lockers" />
-          </div>
-        </div>
-      </div>
-      <Featured />
-      <HowItWorks />
+      <Routes>
+        <Route path="/" element={<Home />} />
+        <Route path="/explore" element={<Explore />} />
+        <Route path="/apartment/:id" element={<Details />} />
+        <Route path="/favorites" element={<Favorites />} />
+        <Route path="/login" element={<Auth mode="login" />} />
+        <Route path="/forgot" element={<Auth mode="forgot" />} />
+        <Route path="/register" element={<Auth mode="register" />} />
+        <Route path="/ai" element={<AI />} />
+        <Route path="/how" element={<How />} />
+        <Route path="/about" element={<About />} />
+        <Route path="/contact" element={<Contact />} />
+        <Route path="/owner" element={<Owner />} />
+        <Route path="*" element={<NotFound />} />
+      </Routes>
       <Footer />
     </>
   );
