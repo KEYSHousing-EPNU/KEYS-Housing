@@ -16,18 +16,22 @@ export default function Home() {
     <>
       <div className="hero">
         <div className="hi">
-          <div>
-            <span className="eyebrow">Student housing marketplace</span>
+          <div className="hero-content">
+            <span className="eyebrow hero-reveal delay-1">
+              Student housing marketplace
+            </span>
 
-            <h1>Find the Right Place. Make the Right Choice.</h1>
+            <h1 className="hero-reveal delay-2">
+              Find the Right Place. Make the Right Choice.
+            </h1>
 
-            <div className="gd"></div>
+            <div className="gd hero-reveal delay-3"></div>
 
-            <p>
+            <p className="hero-reveal delay-3">
               Verified apartments, smart matching and clear costs — all in one place.
             </p>
 
-            <div className="sb">
+            <div className="sb hero-reveal delay-4">
               <input
                 type="text"
                 placeholder="University or area..."
@@ -45,15 +49,18 @@ export default function Home() {
               </Link>
             </div>
 
-            <div className="tr">
+            <div className="tr hero-reveal delay-5">
               <span>✔ Verified owners</span>
               <span>✔ No hidden fees</span>
               <span>✔ Smart scoring</span>
             </div>
           </div>
 
-          <div className="hl-fig">
-            <Lockers label="Apartment lockers" />
+          <div className="hl-fig hero-visual">
+            <div className="visual-glow"></div>
+            <div className="locker-animation">
+              <Lockers label="Apartment lockers" />
+            </div>
           </div>
         </div>
       </div>

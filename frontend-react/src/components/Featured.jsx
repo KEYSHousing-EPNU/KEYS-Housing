@@ -46,20 +46,25 @@ export default function Featured() {
   return (
     <div className="w">
       <div className="g3">
+
         <div className="cd">
           <div className="st">{apartments.length}</div>
-          <span className="mu">Featured apartments</span>
+          <span className="mu">Housing Options</span>
+          <small className="mu">Featured listings</small>
         </div>
 
         <div className="cd">
           <div className="st">KEYS</div>
-          <span className="mu">Student housing platform</span>
+          <span className="mu">Student Living</span>
+          <small className="mu">One housing platform</small>
         </div>
 
         <div className="cd">
           <div className="st">AI</div>
-          <span className="mu">Smart recommendations</span>
+          <span className="mu">Smart Matching</span>
+          <small className="mu">Personalized suggestions</small>
         </div>
+
       </div>
 
       <div className="sec">
@@ -76,7 +81,9 @@ export default function Featured() {
             ))}
           </div>
         ) : (
-          <p className="mu">No approved apartments available yet.</p>
+          <p className="mu">
+            No approved apartments available yet.
+          </p>
         )}
       </div>
     </div>

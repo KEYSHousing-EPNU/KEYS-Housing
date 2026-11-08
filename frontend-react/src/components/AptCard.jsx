@@ -2,42 +2,71 @@
 import { Link } from "react-router-dom";
 import { useFav } from "../store";
 
-export default function AptCard({ a }) {
+export default function AptCard({ a, index = 0 }) {
   const { fav, toggle } = useFav();
   const isSaved = fav.has(a.id);
 
   return (
-    <Link className="card" to={`/apartment/${a.id}`}>
-      <div className="im">
+    <Link
+      className="card explore-property-card"
+      to={`/apartment/${a.id}`}
+      style={{ "--card-index": index }}
+    >
+      <div className="im explore-property-image">
+        <div className="property-image-placeholder">
+          <span className="property-home-icon">⌂</span>
+          <span className="property-image-label">KEYS HOUSING</span>
+        </div>
+
         {typeof a.match === "number" && (
           <span className="bg">{a.match}% match</span>
         )}
 
         <button
           type="button"
-          className="hb"
-          aria-label={isSaved ? "Remove from favorites" : "Add to favorites"}
+          className={`hb ${isSaved ? "is-saved" : ""}`}
+          aria-label={
+            isSaved ? "Remove from favorites" : "Add to favorites"
+          }
           onClick={(e) => {
             e.preventDefault();
             e.stopPropagation();
             toggle(a.id);
           }}
         >
-          <span style={{ color: isSaved ? "#e53945" : "#11529A" }}>
-            {isSaved ? "♥" : "♡"}
-          </span>
+          {isSaved ? "♥" : "♡"}
         </button>
+
+        <span className="property-type">
+          {a.type || "Property"}
+        </span>
       </div>
 
-      <div className="bd">
-        <b>{a.name}</b>
-        <small>{a.area} · {a.beds} bed</small>
+      <div className="bd explore-property-body">
+        <div className="property-location">
+          <span>⌖</span>
+          {a.area}
+        </div>
 
-        <div className="row">
-          <span className="pr">
-            {Number(a.price).toLocaleString("en")} EGP/mo
+        <b className="property-title">{a.name}</b>
+
+        <div className="property-features">
+          <span>▦ {a.beds ?? "—"} Bedrooms</span>
+          <span>◈ {a.bathrooms ?? "—"} Bathrooms</span>
+          {a.furnished && <span>✓ Furnished</span>}
+        </div>
+
+        <div className="property-card-footer">
+          <div className="property-price">
+            <strong>
+              {Number(a.price).toLocaleString("en")} EGP
+            </strong>
+            <small>per month</small>
+          </div>
+
+          <span className="property-view-btn">
+            View details <span>→</span>
           </span>
-          <span className="tag">Verified</span>
         </div>
       </div>
     </Link>
