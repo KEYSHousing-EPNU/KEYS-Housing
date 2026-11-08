@@ -1,5 +1,6 @@
 
 from fastapi import FastAPI, HTTPException # type: ignore
+from fastapi.middleware.cors import CORSMiddleware # type: ignore
 from typing import Optional
 from app.database import get_connection
 from app.algorithms.search import linear_search
@@ -11,6 +12,13 @@ app = FastAPI(
     title="KEYS Housing API",
     description="Student Housing Platform API",
     version="1.0.0"
+)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
 )
 
 

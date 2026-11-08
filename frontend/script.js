@@ -5,14 +5,48 @@ const t = (e, a) => (ar ? a : e);
 try {
   ar = localStorage.getItem("k") == "ar";
 } catch (e) {}
-const A = [
-  ["Nile View Studio", "Dokki", "الدقي", 2800, 94, 1],
-  ["Campus Edge 2BR", "Maadi", "المعادي", 3500, 88, 2],
-  ["Green Court Room", "Nasr City", "مدينة نصر", 1800, 81, 1],
-  ["Orchid Residence", "Zamalek", "الزمالك", 4200, 76, 3],
-  ["Scholar Suites", "Giza", "الجيزة", 2400, 72, 1],
-  ["Atlas Flat", "Heliopolis", "مصر الجديدة", 3100, 67, 2],
-];
+
+let A = [];
+
+async function loadProperties() {
+  try {
+    const response = await fetch(
+      "http://127.0.0.1:8000/api/properties"
+    );
+
+    if (!response.ok) {
+      throw new Error(`HTTP Error: ${response.status}`);
+    }
+
+    const data = await response.json();
+
+    const properties = Array.isArray(data)
+      ? data
+      : data.properties;
+
+    if (!Array.isArray(properties)) {
+      throw new Error("Invalid API response format");
+    }
+
+    A = properties.map((p) => [
+      p.title,
+      p.location?.city || "غير محدد",
+      p.location?.city || "غير محدد",
+      Number(p.monthly_rent) || 0,
+      0,
+      Number(p.bedrooms) || 0,
+      p.property_id,
+    ]);
+
+    console.log("Loaded properties:", A.length);
+    
+    render();
+
+  } catch (error) {
+    console.error("Properties loading error:", error);
+  }
+}
+
 const cur = () => t("EGP/mo", "ج.م/شهر");
 const cardH = (a) =>
   `<a class=card href="#details-${A.indexOf(a)}"><div class=im><span class=bg>${a[4]}% ${t("match", "توافق")}</span><span class=hb data-f=${A.indexOf(a)}>${FV.has(A.indexOf(a)) ? "♥" : "♡"}</span></div><div class=bd><b>${a[0]}</b><small>${t(a[1], a[2])} · ${a[5]} ${t("bed", "غرفة")}</small><div class=row><span class=pr>${a[3].toLocaleString("en")} ${cur()}</span><span class=tag style="margin:0">✓ ${t("Verified", "موثق")}</span></div></div></a>`;
@@ -384,4 +418,4 @@ try {
     document.documentElement.dataset.theme = "dark";
 } catch (e) {}
 addEventListener("hashchange", render);
-render();
+loadProperties();
