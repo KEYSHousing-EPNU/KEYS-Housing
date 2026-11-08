@@ -67,3 +67,6 @@ footer { background: var(--p); color: #fff; padding: 1.6rem 1.2rem; margin-top: 
 .fc p { opacity: .85; }
 .cp { max-width: 1100px; margin: 1rem auto 0; border-top: 1px solid #ffffff33; padding-top: .8rem; opacity: .8; }
 @media (max-width: 700px) { .fc { grid-template-columns: 1fr 1fr; } }
+.hw { display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; align-items: center; }
+.stk { display: grid; gap: 1rem; }
+@media (max-width: 800px) { .hw { grid-template-columns: 1fr; } }

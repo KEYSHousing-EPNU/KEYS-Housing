@@ -1,3 +1,5 @@
+import { Hub } from "@lucasmarkes/hairline/react";
+
 const steps = [
   ["Set preferences", "Budget, area and priorities."],
   ["Get matched", "Ranked scores 0–100%."],
@@ -8,16 +10,21 @@ export default function HowItWorks() {
   return (
     <div className="w">
       <h2>How it works</h2>
-      <div className="g3">
-        {steps.map(([t, d], i) => (
-          <div className="cd stp" key={t}>
-            <b>{i + 1}</b>
-            <div>
-              <h3>{t}</h3>
-              <span className="mu">{d}</span>
+      <div className="hw">
+        <div className="stk">
+          {steps.map(([t, d], i) => (
+            <div className="cd stp" key={t}>
+              <b>{i + 1}</b>
+              <div>
+                <h3>{t}</h3>
+                <span className="mu">{d}</span>
+              </div>
             </div>
-          </div>
-        ))}
+          ))}
+        </div>
+        <div className="hl-fig">
+          <Hub label="Matching hub" />
+        </div>
       </div>
 
       <div className="cd cta">
