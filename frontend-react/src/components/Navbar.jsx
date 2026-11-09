@@ -1,6 +1,7 @@
 
 import { useState } from "react";
-import { Link, NavLink } from "react-router-dom";
+import { Link, NavLink, useNavigate } from "react-router-dom";
+import { useAuth } from "../auth";
 
 const links = [
   ["Home", "/"],
@@ -16,6 +17,16 @@ export default function Navbar() {
     document.documentElement.dataset.theme === "dark"
   );
   const [menuOpen, setMenuOpen] = useState(false);
+  const { user, signOut } = useAuth();
+  const navigate = useNavigate();
+
+  const firstName = user?.full_name?.trim().split(/\s+/)[0] || "Account";
+
+  const handleLogout = () => {
+    signOut();
+    setMenuOpen(false);
+    navigate("/");
+  };
 
   const toggleTheme = () => {
     const next = !dark;
@@ -63,12 +74,31 @@ export default function Navbar() {
             <NavLink to="/favorites" onClick={closeMenu}>
               ♡ Favorites
             </NavLink>
-            <Link to="/login" onClick={closeMenu}>
-              Login
-            </Link>
-            <Link className="nav-signup" to="/register" onClick={closeMenu}>
-              Sign up
-            </Link>
+            {user ? (
+              <>
+                <span className="nav-user">Hi, {firstName}</span>
+                <button
+                  type="button"
+                  className="nav-logout"
+                  onClick={handleLogout}
+                >
+                  Log out
+                </button>
+              </>
+            ) : (
+              <>
+                <Link to="/login" onClick={closeMenu}>
+                  Login
+                </Link>
+                <Link
+                  className="nav-signup"
+                  to="/register"
+                  onClick={closeMenu}
+                >
+                  Sign up
+                </Link>
+              </>
+            )}
           </div>
         </div>
 
@@ -82,13 +112,29 @@ export default function Navbar() {
             ♡
           </NavLink>
 
-          <Link className="login-link" to="/login">
-            Login
-          </Link>
+          {user ? (
+            <>
+              <span className="nav-user login-link">Hi, {firstName}</span>
 
-          <Link className="nav-signup" to="/register">
-            Sign up
-          </Link>
+              <button
+                type="button"
+                className="nav-logout nav-signup"
+                onClick={handleLogout}
+              >
+                Log out
+              </button>
+            </>
+          ) : (
+            <>
+              <Link className="login-link" to="/login">
+                Login
+              </Link>
+
+              <Link className="nav-signup" to="/register">
+                Sign up
+              </Link>
+            </>
+          )}
 
           <button
             className="theme-toggle"

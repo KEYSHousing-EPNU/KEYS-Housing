@@ -1,10 +1,9 @@
 
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Padlock } from "@lucasmarkes/hairline/react";
-
-const API_URL =
-  import.meta.env.VITE_API_URL || "http://127.0.0.1:8000";
+import { apiFetch } from "../api";
+import { useAuth } from "../auth";
 
 const cfg = {
   login: {
@@ -24,6 +23,8 @@ const cfg = {
 export default function Auth({ mode }) {
   const c = cfg[mode];
   const nav = useNavigate();
+  const location = useLocation();
+  const { signIn } = useAuth();
 
   const [form, setForm] = useState({
     full_name: "",
@@ -77,32 +78,21 @@ export default function Auth({ mode }) {
     try {
       setLoading(true);
 
-      const response = await fetch(`${API_URL}${endpoint}`, {
+      const data = await apiFetch(endpoint, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(payload),
+        body: payload,
       });
 
-      const data = await response.json();
+      signIn(data);
 
-      if (!response.ok) {
-        throw new Error(
-          data.detail || "Something went wrong. Please try again."
-        );
-      }
+      // Return to the page that asked for login (e.g. Contact owner),
+      // otherwise go to Explore.
+      const from = location.state?.from;
 
-      localStorage.setItem("access_token", data.access_token);
-      localStorage.setItem("user", JSON.stringify(data.user));
-
-      setMsg(
-        mode === "login"
-          ? "Login successful!"
-          : "Account created successfully!"
-      );
-
-      nav("/explore");
+      nav(from?.pathname || "/explore", {
+        replace: true,
+        state: from?.state,
+      });
     } catch (err) {
       setError(err.message || "Unable to connect to the server.");
     } finally {
@@ -161,19 +151,17 @@ export default function Auth({ mode }) {
           </>
         )}
 
-        {mode !== "forgot" && (
-          <label>
-            Email
-            <input
-              type="email"
-              name="email"
-              value={form.email}
-              onChange={handleChange}
-              autoComplete="email"
-              required
-            />
-          </label>
-        )}
+        <label>
+          Email
+          <input
+            type="email"
+            name="email"
+            value={form.email}
+            onChange={handleChange}
+            autoComplete="email"
+            required
+          />
+        </label>
 
         {(mode === "login" || mode === "register") && (
           <label>
@@ -216,12 +204,16 @@ export default function Auth({ mode }) {
             <>
               <Link to="/forgot">Forgot password?</Link>
               {" · "}
-              <Link to="/register">Sign up</Link>
+              <Link to="/register" state={location.state}>
+                Sign up
+              </Link>
             </>
           )}
 
           {mode !== "login" && (
-            <Link to="/login">Back to login</Link>
+            <Link to="/login" state={location.state}>
+              Back to login
+            </Link>
           )}
         </p>
       </form>

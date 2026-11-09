@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import { Basket } from "@lucasmarkes/hairline/react";
 import AptCard from "../components/AptCard";
 import { useFav } from "../store";
+import { apiFetch } from "../api";
 
 export default function Favorites() {
   const { fav } = useFav();
@@ -17,13 +18,7 @@ export default function Favorites() {
 
     async function loadProperties() {
       try {
-        const response = await fetch("/api/properties");
-
-        if (!response.ok) {
-          throw new Error("Could not load properties.");
-        }
-
-        const data = await response.json();
+        const data = await apiFetch("/api/properties");
 
         if (active) {
           setProperties(Array.isArray(data) ? data : []);

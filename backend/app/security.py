@@ -1,38 +1,60 @@
-
+import logging
 import os
+import secrets
 from datetime import datetime, timedelta, timezone
-from jose import jwt, JWTError # type: ignore
-from passlib.context import CryptContext # type: ignore
-from fastapi import HTTPException, Depends # type: ignore
-from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials # type: ignore
 
-# Password hashing
-pwd_context = CryptContext(
-    schemes=["bcrypt"],
-    deprecated="auto"
-)
+import bcrypt  # type: ignore
+from jose import jwt, JWTError  # type: ignore
+from fastapi import HTTPException, Depends  # type: ignore
+from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials  # type: ignore
+
+logger = logging.getLogger("keys.security")
+
+# bcrypt only looks at the first 72 BYTES of a password.
+MAX_PASSWORD_BYTES = 72
 
 # JWT configuration
 SECRET_KEY = os.getenv("KEYS_JWT_SECRET")
 
 if not SECRET_KEY:
-    raise RuntimeError("KEYS_JWT_SECRET environment variable is not set")
+    # Do not crash the whole API on a fresh machine. Use a random one-time key
+    # instead: logins keep working, but every restart signs everyone out.
+    # Set KEYS_JWT_SECRET in backend/.env for stable sessions.
+    SECRET_KEY = secrets.token_urlsafe(48)
+    logger.warning(
+        "KEYS_JWT_SECRET is not set - using a temporary secret. "
+        "Users will be logged out whenever the server restarts."
+    )
+
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = 60
 
 
+def password_too_long(password: str) -> bool:
+    return len(password.encode("utf-8")) > MAX_PASSWORD_BYTES
+
+
 def hash_password(password: str) -> str:
-    return pwd_context.hash(password)
+    return bcrypt.hashpw(
+        password.encode("utf-8"),
+        bcrypt.gensalt()
+    ).decode("utf-8")
 
 
 def verify_password(
     plain_password: str,
     hashed_password: str
 ) -> bool:
-    return pwd_context.verify(
-        plain_password,
-        hashed_password
-    )
+    try:
+        plain = plain_password.encode("utf-8")
+
+        if len(plain) > MAX_PASSWORD_BYTES:
+            return False
+
+        return bcrypt.checkpw(plain, hashed_password.encode("utf-8"))
+    except (ValueError, TypeError, AttributeError):
+        # Malformed or missing hash in the database
+        return False
 
 
 def create_access_token(data: dict) -> str:
@@ -60,6 +82,8 @@ def decode_access_token(token: str):
         )
     except JWTError:
         return None
+
+
 # JWT Authentication
 bearer_scheme = HTTPBearer(auto_error=False)
 
@@ -89,10 +113,20 @@ def get_current_user(
     if not user_id or role not in ["Student", "Owner"]:
         raise HTTPException(
             status_code=401,
-            detail="Invalid token data"
+            detail="Invalid token data",
+            headers={"WWW-Authenticate": "Bearer"}
+        )
+
+    try:
+        user_id = int(user_id)
+    except (TypeError, ValueError):
+        raise HTTPException(
+            status_code=401,
+            detail="Invalid token data",
+            headers={"WWW-Authenticate": "Bearer"}
         )
 
     return {
-        "user_id": int(user_id),
+        "user_id": user_id,
         "role": role
     }

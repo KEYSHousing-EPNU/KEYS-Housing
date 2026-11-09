@@ -1,6 +1,7 @@
 
 import { useEffect, useState } from "react";
 import AptCard from "./AptCard";
+import { apiFetch } from "../api";
 
 export default function Featured() {
   const [apartments, setApartments] = useState([]);
@@ -10,13 +11,7 @@ export default function Featured() {
   useEffect(() => {
     const fetchApartments = async () => {
       try {
-        const response = await fetch("/api/properties");
-
-        if (!response.ok) {
-          throw new Error("Failed to fetch properties");
-        }
-
-        const data = await response.json();
+        const data = await apiFetch("/api/properties");
 
         const mappedData = data
           .filter((p) => p.status === "Approved")
@@ -33,7 +28,7 @@ export default function Featured() {
           }));
 
         setApartments(mappedData.slice(0, 3));
-      } catch (err) {
+      } catch {
         setError(true);
       } finally {
         setLoading(false);

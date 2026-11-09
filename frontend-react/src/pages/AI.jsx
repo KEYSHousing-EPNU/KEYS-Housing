@@ -1,6 +1,8 @@
 
 import { useState } from "react";
 import { Link } from "react-router-dom";
+import { apiFetch } from "../api";
+import RoutePlanner from "../components/RoutePlanner";
 
 const locations = [
   "حي الشرق",
@@ -78,25 +80,12 @@ export default function AI() {
     };
 
     try {
-      const response = await fetch("/api/ai/recommendations", {
+      const data = await apiFetch("/api/ai/recommendations", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(payload),
+        body: payload,
       });
 
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(
-          typeof data.detail === "string"
-            ? data.detail
-            : "Failed to get recommendations."
-        );
-      }
-
-      setResults(data.recommendations || []);
+      setResults(data?.recommendations || []);
       setSubmitted(true);
     } catch (err) {
       setError(err.message || "Unable to connect to the server.");
@@ -1162,19 +1151,7 @@ export default function AI() {
                   </div>
         </section>
 
-        <section className="ai-route">
-          <div className="ai-route-content">
-            <div className="ai-route-icon">⌖</div>
-            <div>
-              <h3>Smart Route Planner</h3>
-              <p>
-                Explore routes between your accommodation and university
-                using BFS and Uniform Cost Search.
-              </p>
-            </div>
-          </div>
-          <span className="ai-route-tag">SMART ROUTING</span>
-        </section>
+        <RoutePlanner />
       </div>
     </main>
   );

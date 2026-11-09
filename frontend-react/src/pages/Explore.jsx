@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Sieve } from "@lucasmarkes/hairline/react";
 import AptCard from "../components/AptCard";
+import { apiFetch } from "../api";
 
 export default function Explore() {
   const [searchParams] = useSearchParams();
@@ -13,54 +14,79 @@ export default function Explore() {
 
   const [search, setSearch] = useState(searchParams.get("search") || "");
   const [area, setArea] = useState("");
-  const [max, setMax] = useState(5000);
+  // null = "no limit chosen yet": the slider then sits at the highest rent
+  // in the data, so expensive listings are not silently hidden.
+  const [max, setMax] = useState(null);
   const [beds, setBeds] = useState("");
   const [sort, setSort] = useState("default");
 
-  const fetchApartments = async () => {
-    try {
-      setLoading(true);
-      setError("");
+  // Bumping this number re-runs the loading effect ("Try again" button)
+  const [reloadKey, setReloadKey] = useState(0);
 
-      const response = await fetch("/api/properties");
-
-      if (!response.ok) {
-        throw new Error("Failed to load apartments");
-      }
-
-      const data = await response.json();
-
-      const mappedData = data.map((p) => ({
-        id: p.property_id,
-        name: p.title,
-        area:
-          p.location?.district ||
-          p.location?.city ||
-          "Unknown",
-        beds: p.bedrooms,
-        price: Number(p.monthly_rent),
-        match: null,
-        type: p.property_type,
-        bathrooms: p.bathrooms,
-        furnished: p.is_furnished,
-      }));
-
-      setApartments(mappedData);
-    } catch {
-      setError("Unable to connect to the server. Please try again.");
-    } finally {
-      setLoading(false);
-    }
+  const fetchApartments = () => {
+    setLoading(true);
+    setError("");
+    setReloadKey((key) => key + 1);
   };
 
   useEffect(() => {
-    fetchApartments();
-  }, []);
+    let active = true;
+
+    async function load() {
+      try {
+        const data = await apiFetch("/api/properties");
+
+        if (!Array.isArray(data)) {
+          throw new Error("Unexpected response from the server.");
+        }
+
+        const mappedData = data.map((p) => ({
+          id: p.property_id,
+          name: p.title,
+          area:
+            p.location?.district ||
+            p.location?.city ||
+            "Unknown",
+          beds: p.bedrooms,
+          price: Number(p.monthly_rent),
+          match: null,
+          type: p.property_type,
+          bathrooms: p.bathrooms,
+          furnished: p.is_furnished,
+        }));
+
+        if (active) setApartments(mappedData);
+      } catch (err) {
+        if (active) {
+          setError(
+            err.message ||
+              "Unable to connect to the server. Please try again."
+          );
+        }
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+
+    load();
+
+    return () => {
+      active = false;
+    };
+  }, [reloadKey]);
 
   const areas = useMemo(
     () => [...new Set(apartments.map((a) => a.area))],
     [apartments]
   );
+
+  // Highest rent in the data, rounded up to the slider step (min 1,000)
+  const priceCeiling = useMemo(() => {
+    const highest = Math.max(0, ...apartments.map((a) => a.price || 0));
+    return Math.max(1000, Math.ceil(highest / 100) * 100);
+  }, [apartments]);
+
+  const maxPrice = max ?? priceCeiling;
 
   const results = useMemo(() => {
     const keyword = search.trim().toLowerCase();
@@ -74,7 +100,7 @@ export default function Explore() {
       const matchesArea = !area || a.area === area;
       const matchesBeds = !beds || a.beds === Number(beds);
 
-      return matchesSearch && matchesArea && matchesBeds && a.price <= max;
+      return matchesSearch && matchesArea && matchesBeds && a.price <= maxPrice;
     });
 
     return [...filtered].sort((a, b) => {
@@ -83,12 +109,12 @@ export default function Explore() {
       if (sort === "name") return a.name.localeCompare(b.name);
       return a.id - b.id;
     });
-  }, [apartments, search, area, beds, max, sort]);
+  }, [apartments, search, area, beds, maxPrice, sort]);
 
   const reset = () => {
     setSearch("");
     setArea("");
-    setMax(5000);
+    setMax(null);
     setBeds("");
     setSort("default");
   };
@@ -96,7 +122,7 @@ export default function Explore() {
   const hasFilters =
     search.trim() !== "" ||
     area !== "" ||
-    max !== 5000 ||
+    max !== null ||
     beds !== "" ||
     sort !== "default";
 
@@ -223,17 +249,20 @@ export default function Explore() {
             <label className="price-filter">
               <span>
                 Maximum price
-                <strong>{max.toLocaleString("en")} EGP</strong>
+                <strong>{maxPrice.toLocaleString("en")} EGP</strong>
               </span>
               <input
                 type="range"
                 min="1000"
-                max="5000"
+                max={priceCeiling}
                 step="100"
-                value={max}
+                value={maxPrice}
                 onChange={(e) => setMax(Number(e.target.value))}
               />
-              <small>1,000 EGP <span>5,000 EGP</span></small>
+              <small>
+                1,000 EGP{" "}
+                <span>{priceCeiling.toLocaleString("en")} EGP</span>
+              </small>
             </label>
 
             <label>

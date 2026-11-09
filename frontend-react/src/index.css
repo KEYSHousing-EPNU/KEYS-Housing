@@ -1628,3 +1628,37 @@ footer{background:var(--p);color:#fff;padding:1.6rem 1.2rem;margin-top:2rem;font
     transition: none !important;
   }
 }
+
+/* ---- Logged-in state in the navbar ---- */
+.nav-logout {
+  border: 0;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.nav-user {
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.mobile-actions > .nav-user {
+  padding: .65rem;
+  color: var(--h);
+}
+
+.mobile-actions > .nav-logout {
+  padding: .65rem;
+  background: transparent;
+  color: var(--h);
+  font-size: 1rem;
+  font-weight: 600;
+  text-align: start;
+}
+
+/* Hide the desktop user chip on small screens (the mobile menu shows it) */
+@media (max-width: 1050px) {
+  .nav-actions .nav-user,
+  .nav-actions .nav-logout {
+    display: none;
+  }
+}

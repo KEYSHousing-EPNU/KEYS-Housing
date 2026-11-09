@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import AptCard from "../components/AptCard";
 import { useFav } from "../store";
+import { apiFetch } from "../api";
 import NotFound from "./NotFound";
 
 export default function Details() {
@@ -22,13 +23,7 @@ export default function Details() {
         setLoading(true);
         setError("");
 
-        const response = await fetch("/api/properties");
-
-        if (!response.ok) {
-          throw new Error("Failed to load property data.");
-        }
-
-        const data = await response.json();
+        const data = await apiFetch("/api/properties");
 
         if (!Array.isArray(data)) {
           throw new Error("Unexpected response from server.");

@@ -1,8 +1,11 @@
 import { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
+import { apiFetch } from "../api";
+import { useAuth } from "../auth";
 
 export default function Contact() {
   const location = useLocation();
+  const { user } = useAuth();
 
   const propertyId = location.state?.propertyId;
   const propertyTitle = location.state?.propertyTitle;
@@ -22,6 +25,11 @@ export default function Contact() {
       return;
     }
 
+    if (!user) {
+      setError("Please log in to contact the owner.");
+      return;
+    }
+
     if (message.trim().length < 5) {
       setError("Message must contain at least 5 characters.");
       return;
@@ -30,27 +38,15 @@ export default function Contact() {
     try {
       setLoading(true);
 
-      const response = await fetch("/api/contact-requests", {
+      // The server knows who you are from your login token.
+      const data = await apiFetch("/api/contact-requests", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          student_id: 2,
+        auth: true,
+        body: {
           property_id: Number(propertyId),
           message: message.trim(),
-        }),
+        },
       });
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(
-          typeof data.detail === "string"
-            ? data.detail
-            : "Could not submit your request."
-        );
-      }
 
       setResult(data.request);
       setMessage("");
@@ -130,6 +126,25 @@ export default function Contact() {
                   Back to Property
                 </Link>
               </div>
+            ) : !user ? (
+              <>
+                <p className="mu" style={{ marginBottom: "1rem" }}>
+                  Please log in with your student account to send a
+                  message to the owner.
+                </p>
+
+                <Link
+                  className="b"
+                  to="/login"
+                  state={{ from: location }}
+                >
+                  Log in to continue
+                </Link>
+              </>
+            ) : user.role !== "Student" ? (
+              <p className="mu">
+                Only student accounts can send contact requests.
+              </p>
             ) : (
               <form onSubmit={handleSubmit}>
                 <label

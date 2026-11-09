@@ -1,12 +1,19 @@
+import logging
 
-from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel, Field, EmailStr
+import pyodbc  # type: ignore
+from fastapi import APIRouter, Depends, HTTPException  # type: ignore
+from pydantic import BaseModel, EmailStr, Field, field_validator  # type: ignore
+
 from app.database import get_connection
 from app.security import (
+    create_access_token,
+    get_current_user,
     hash_password,
+    password_too_long,
     verify_password,
-    create_access_token
 )
+
+logger = logging.getLogger("keys.auth")
 
 router = APIRouter(prefix="/api/auth", tags=["Authentication"])
 
@@ -16,12 +23,40 @@ class RegisterRequest(BaseModel):
     email: EmailStr
     password: str = Field(..., min_length=8, max_length=72)
     role: str = "Student"
-    phone: str | None = None
+    phone: str | None = Field(default=None, max_length=30)
+
+    @field_validator("password")
+    @classmethod
+    def password_fits_bcrypt(cls, value: str) -> str:
+        # bcrypt limit is 72 bytes, and Arabic letters take 2 bytes each.
+        if password_too_long(value):
+            raise ValueError(
+                "Password is too long (maximum 72 bytes; "
+                "Arabic letters count as 2)"
+            )
+        return value
+
+    @field_validator("phone")
+    @classmethod
+    def clean_phone(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        value = value.strip()
+        return value or None
 
 
 class LoginRequest(BaseModel):
     email: EmailStr
-    password: str = Field(..., min_length=1, max_length=72)
+    password: str = Field(..., min_length=1, max_length=200)
+
+
+def _user_payload(user) -> dict:
+    return {
+        "user_id": user.UserID,
+        "full_name": user.FullName,
+        "email": user.Email,
+        "role": user.Role,
+    }
 
 
 @router.post("/register")
@@ -32,6 +67,7 @@ def register(data: RegisterRequest):
             detail="Role must be Student or Owner"
         )
 
+    email = str(data.email).strip().lower()
     conn = None
 
     try:
@@ -40,7 +76,7 @@ def register(data: RegisterRequest):
 
         cursor.execute(
             "SELECT UserID FROM Users WHERE Email = ?",
-            (str(data.email),)
+            (email,)
         )
 
         if cursor.fetchone():
@@ -62,7 +98,7 @@ def register(data: RegisterRequest):
             VALUES (?, ?, ?, ?, ?, 1)
         """, (
             data.full_name.strip(),
-            str(data.email).lower(),
+            email,
             data.phone,
             password_hash,
             data.role
@@ -80,12 +116,7 @@ def register(data: RegisterRequest):
             "message": "Account created successfully",
             "access_token": token,
             "token_type": "bearer",
-            "user": {
-                "user_id": user.UserID,
-                "full_name": user.FullName,
-                "email": user.Email,
-                "role": user.Role
-            }
+            "user": _user_payload(user)
         }
 
     except HTTPException:
@@ -93,7 +124,26 @@ def register(data: RegisterRequest):
             conn.rollback()
         raise
 
+    except pyodbc.IntegrityError as error:
+        if conn:
+            conn.rollback()
+
+        logger.exception("Registration rejected by the database")
+
+        # 2627 / 2601 = duplicate value in a UNIQUE column
+        if "2627" in str(error) or "2601" in str(error):
+            raise HTTPException(
+                status_code=409,
+                detail="This email or phone number is already registered"
+            )
+
+        raise HTTPException(
+            status_code=400,
+            detail="The database rejected this data. Check the server log."
+        )
+
     except Exception:
+        logger.exception("Registration failed")
         if conn:
             conn.rollback()
         raise HTTPException(
@@ -124,7 +174,7 @@ def login(data: LoginRequest):
                 IsActive
             FROM Users
             WHERE Email = ?
-        """, (str(data.email).lower(),))
+        """, (str(data.email).strip().lower(),))
 
         user = cursor.fetchone()
 
@@ -152,21 +202,63 @@ def login(data: LoginRequest):
             "message": "Login successful",
             "access_token": token,
             "token_type": "bearer",
-            "user": {
-                "user_id": user.UserID,
-                "full_name": user.FullName,
-                "email": user.Email,
-                "role": user.Role
-            }
+            "user": _user_payload(user)
         }
 
     except HTTPException:
         raise
 
     except Exception:
+        logger.exception("Login failed")
         raise HTTPException(
             status_code=500,
             detail="Login failed"
+        )
+
+    finally:
+        if conn:
+            conn.close()
+
+
+@router.get("/me")
+def get_my_profile(
+    current_user: dict = Depends(get_current_user)
+):
+    """Return the logged-in user's profile (also used to validate a saved token)."""
+    conn = None
+
+    try:
+        conn = get_connection()
+        cursor = conn.cursor()
+
+        cursor.execute("""
+            SELECT UserID, FullName, Email, Role, IsActive
+            FROM Users
+            WHERE UserID = ?
+        """, (current_user["user_id"],))
+
+        user = cursor.fetchone()
+
+        if not user or not user.IsActive:
+            raise HTTPException(
+                status_code=401,
+                detail="Account not found or inactive",
+                headers={"WWW-Authenticate": "Bearer"}
+            )
+
+        return {
+            "message": "Authenticated successfully",
+            "user": _user_payload(user)
+        }
+
+    except HTTPException:
+        raise
+
+    except Exception:
+        logger.exception("Could not load profile")
+        raise HTTPException(
+            status_code=500,
+            detail="Could not load profile"
         )
 
     finally:
