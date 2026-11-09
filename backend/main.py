@@ -1,5 +1,5 @@
-from fastapi import FastAPI, HTTPException
-from pydantic import BaseModel, Field
+from fastapi import FastAPI, HTTPException, Depends # type: ignore
+from pydantic import BaseModel, Field # type: ignore
 from fastapi import FastAPI, HTTPException # type: ignore
 from fastapi.middleware.cors import CORSMiddleware # type: ignore
 from typing import Optional
@@ -8,16 +8,28 @@ from app.algorithms.search import linear_search
 from app.algorithms.binary_search import binary_search
 from app.algorithms.sorting import bubble_sort
 from app.algorithms.sorting import bubble_sort, merge_sort
+from app.algorithms.recommendation import calculate_compatibility
+from app.auth import router as auth_router
+from app.security import get_current_user
+
 
 app = FastAPI(
     title="KEYS Housing API",
     description="Student Housing Platform API",
     version="1.0.0"
 )
+app.include_router(auth_router)
 class ContactRequestCreate(BaseModel):
     student_id: int = 2
     property_id: int
     message: str = Field(..., min_length=5, max_length=1000)
+class AIRecommendationRequest(BaseModel):
+    min_budget: float = Field(..., ge=0)
+    max_budget: float = Field(..., ge=0)
+    locations: list[str] = Field(default_factory=list)
+    property_type: str
+    min_bedrooms: int = Field(..., ge=0)
+    furnishing: str
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -648,3 +660,403 @@ def create_contact_request(data: ContactRequestCreate):
     finally:
         if conn is not None:
             conn.close()
+@app.get("/api/students/{student_id}/recommendations")
+def get_student_recommendations(student_id: int):
+    conn = None
+
+    try:
+        conn = get_connection()
+        cursor = conn.cursor()
+
+        # 1. Get student preferences
+        cursor.execute("""
+            SELECT
+                sp.StudentID,
+                sp.MinBudget,
+                sp.MaxBudget,
+                sp.PreferredLocationID,
+                sp.PreferredPropertyType,
+                sp.MinBedrooms,
+                sp.WantsFurnished,
+                pl.City AS PreferredCity,
+                pl.District AS PreferredDistrict
+            FROM StudentPreferences sp
+            LEFT JOIN Locations pl
+                ON sp.PreferredLocationID = pl.LocationID
+            WHERE sp.StudentID = ?
+        """, (student_id,))
+
+        row = cursor.fetchone()
+
+        if not row:
+            raise HTTPException(
+                status_code=404,
+                detail="Student preferences not found"
+            )
+
+        preferences = {
+            "min_budget": (
+                float(row.MinBudget)
+                if row.MinBudget is not None else None
+            ),
+            "max_budget": (
+                float(row.MaxBudget)
+                if row.MaxBudget is not None else None
+            ),
+            "preferred_location_id": row.PreferredLocationID,
+            "preferred_property_type": row.PreferredPropertyType,
+            "min_bedrooms": row.MinBedrooms,
+            "wants_furnished": (
+                bool(row.WantsFurnished)
+                if row.WantsFurnished is not None else None
+            ),
+            "preferred_city": row.PreferredCity,
+            "preferred_district": row.PreferredDistrict
+        }
+
+        # 2. Get approved properties
+        cursor.execute("""
+            SELECT
+                p.PropertyID,
+                p.Title,
+                p.Description,
+                p.PropertyType,
+                p.MonthlyRent,
+                p.Bedrooms,
+                p.Bathrooms,
+                p.Capacity,
+                p.IsFurnished,
+                p.LocationID,
+                l.City,
+                l.District,
+                l.Address,
+                l.Latitude,
+                l.Longitude
+            FROM Properties p
+            INNER JOIN Locations l
+                ON p.LocationID = l.LocationID
+            WHERE p.Status = 'Approved'
+        """)
+
+        recommendations = []
+
+        # 3. Calculate compatibility
+        for row in cursor.fetchall():
+
+            property_data = {
+                "property_id": row.PropertyID,
+                "title": row.Title,
+                "description": row.Description,
+                "property_type": row.PropertyType,
+                "monthly_rent": float(row.MonthlyRent),
+                "bedrooms": row.Bedrooms,
+                "bathrooms": row.Bathrooms,
+                "capacity": row.Capacity,
+                "is_furnished": (
+                    bool(row.IsFurnished)
+                    if row.IsFurnished is not None else None
+                ),
+                "location_id": row.LocationID,
+                "city": row.City,
+                "district": row.District,
+                "location": {
+                    "city": row.City,
+                    "district": row.District,
+                    "address": row.Address,
+                    "latitude": (
+                        float(row.Latitude)
+                        if row.Latitude is not None else None
+                    ),
+                    "longitude": (
+                        float(row.Longitude)
+                        if row.Longitude is not None else None
+                    )
+                }
+            }
+
+            result = calculate_compatibility(
+                property_data,
+                preferences
+            )
+
+            recommendations.append({
+                **property_data,
+                **result
+            })
+
+        # 4. Sort by compatibility score
+        recommendations.sort(
+            key=lambda item: item["compatibility_score"],
+            reverse=True
+        )
+
+        return {
+            "student_id": student_id,
+            "algorithm": "Weighted Compatibility Scoring",
+            "weights": {
+                "budget": 35,
+                "property_type": 25,
+                "bedrooms": 15,
+                "furnished": 15,
+                "location": 10
+            },
+            "total_properties": len(recommendations),
+            "recommendations": recommendations
+        }
+
+    except HTTPException:
+        raise
+
+    except Exception as error:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Recommendation failed: {str(error)}"
+        )
+
+    finally:
+        if conn is not None:
+            conn.close()
+
+@app.post("/api/ai/recommendations")
+def get_ai_recommendations(data: AIRecommendationRequest):
+    conn = None
+
+    try:
+        # 1. Validate form data
+        if data.min_budget > data.max_budget:
+            raise HTTPException(
+                status_code=400,
+                detail="Minimum budget cannot exceed maximum budget"
+            )
+
+        if data.property_type not in ["Apartment", "Room"]:
+            raise HTTPException(
+                status_code=400,
+                detail="Invalid property type"
+            )
+
+        if data.furnishing not in [
+            "Furnished", "Unfurnished", "Any"
+        ]:
+            raise HTTPException(
+                status_code=400,
+                detail="Invalid furnishing preference"
+            )
+
+        allowed_locations = {
+            "حي الشرق",
+            "حي العرب",
+            "رمانة",
+            "القنطرة",
+            "بالوظة",
+            "الشهداء"
+        }
+
+        invalid_locations = [
+            location for location in data.locations
+            if location not in allowed_locations
+        ]
+
+        if invalid_locations:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Invalid locations: {invalid_locations}"
+            )
+
+        conn = get_connection()
+        cursor = conn.cursor()
+
+        # 2. Get selected location IDs
+        location_aliases = {
+            "حي الشرق": {
+                "city": {"بورسعيد"},
+                "district": {"حي الشرق"}
+            },
+            "حي العرب": {
+                "city": {"بورسعيد"},
+                "district": {"حي العرب"}
+            },
+            "رمانة": {
+                "city": {"رمانة"},
+                "district": {"مركز رمانة"}
+            },
+            "القنطرة": {
+                "city": {"القنطرة"},
+                "district": {"القنطرة"}
+            },
+            "بالوظة": {
+                "city": {"بالوظة"},
+                "district": {"بالوظة"}
+            },
+            "الشهداء": {
+                "city": {"الشهداء"},
+                "district": {"الشهداء"}
+            }
+        }
+
+        selected_location_ids = set()
+
+        if data.locations:
+            cursor.execute("""
+                SELECT LocationID, City, District
+                FROM Locations
+            """)
+
+            for location in cursor.fetchall():
+                city = (location.City or "").strip()
+                district = (location.District or "").strip()
+
+                for selected in data.locations:
+                    aliases = location_aliases[selected]
+
+                    if (
+                        city in aliases["city"]
+                        and district in aliases["district"]
+                    ):
+                        selected_location_ids.add(
+                            location.LocationID
+                        )
+
+            if not selected_location_ids:
+                raise HTTPException(
+                    status_code=400,
+                    detail="No matching locations found"
+                )
+
+        # 3. Get approved properties
+        cursor.execute("""
+            SELECT
+                p.PropertyID,
+                p.Title,
+                p.Description,
+                p.PropertyType,
+                p.MonthlyRent,
+                p.Bedrooms,
+                p.Bathrooms,
+                p.Capacity,
+                p.IsFurnished,
+                p.LocationID,
+                l.Governorate,
+                l.City,
+                l.District,
+                l.Address,
+                l.Latitude,
+                l.Longitude
+            FROM Properties p
+            INNER JOIN Locations l
+                ON p.LocationID = l.LocationID
+            WHERE p.Status = 'Approved'
+        """)
+
+        recommendations = []
+
+        # 4. Prepare student preferences
+        wants_furnished = None
+
+        if data.furnishing == "Furnished":
+            wants_furnished = True
+        elif data.furnishing == "Unfurnished":
+            wants_furnished = False
+
+        # 5. Calculate compatibility for each property
+        for row in cursor.fetchall():
+
+            property_data = {
+                "property_id": row.PropertyID,
+                "title": row.Title,
+                "description": row.Description,
+                "property_type": row.PropertyType,
+                "monthly_rent": float(row.MonthlyRent),
+                "bedrooms": row.Bedrooms,
+                "bathrooms": row.Bathrooms,
+                "capacity": row.Capacity,
+                "is_furnished": (
+                    bool(row.IsFurnished)
+                    if row.IsFurnished is not None else None
+                ),
+                "location_id": row.LocationID,
+                "city": row.City,
+                "district": row.District,
+                "location": {
+                    "governorate": row.Governorate,
+                    "city": row.City,
+                    "district": row.District,
+                    "address": row.Address,
+                    "latitude": (
+                        float(row.Latitude)
+                        if row.Latitude is not None else None
+                    ),
+                    "longitude": (
+                        float(row.Longitude)
+                        if row.Longitude is not None else None
+                    )
+                }
+            }
+
+            preferences = {
+                "min_budget": data.min_budget,
+                "max_budget": data.max_budget,
+                "preferred_property_type": data.property_type,
+                "min_bedrooms": data.min_bedrooms,
+                "wants_furnished": wants_furnished,
+
+                # Support multiple selected locations
+                "preferred_location_id": (
+                    row.LocationID
+                    if row.LocationID in selected_location_ids
+                    else -1
+                ) if data.locations else None,
+
+                "preferred_city": None,
+                "preferred_district": None
+            }
+
+            result = calculate_compatibility(
+                property_data,
+                preferences
+            )
+
+            recommendations.append({
+                **property_data,
+                **result
+            })
+
+        # 6. Sort by compatibility score
+        recommendations.sort(
+            key=lambda item: item["compatibility_score"],
+            reverse=True
+        )
+
+        return {
+            "algorithm": "Weighted Compatibility Scoring",
+            "weights": {
+                "budget": 35,
+                "property_type": 25,
+                "bedrooms": 15,
+                "furnished": 15,
+                "location": 10
+            },
+            "total_properties": len(recommendations),
+            "recommendations": recommendations
+        }
+
+    except HTTPException:
+        raise
+
+    except Exception as error:
+        raise HTTPException(
+            status_code=500,
+            detail=f"AI recommendation failed: {str(error)}"
+        )
+
+    finally:
+        if conn is not None:
+            conn.close()
+@app.get("/api/auth/me")
+def get_my_profile(
+    current_user: dict = Depends(get_current_user)
+):
+    return {
+        "message": "Authenticated successfully",
+        "user": current_user
+    }

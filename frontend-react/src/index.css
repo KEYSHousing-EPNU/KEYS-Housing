@@ -1443,4 +1443,188 @@ footer{background:var(--p);color:#fff;padding:1.6rem 1.2rem;margin-top:2rem;font
       opacity: 1;
     }
   }
-  
+/* =================================
+   KEYS HOUSING - AUTH PAGES
+   Login / Register / Forgot
+================================= */
+.fm {
+  max-width: 440px;
+  margin: 3rem auto;
+  padding: 2rem;
+  border-radius: 20px;
+  border: 1px solid var(--g);
+  background: var(--cd);
+  box-shadow: 0 12px 35px rgba(17, 82, 154, .10);
+  animation: authCardEnter .55s ease both;
+}
+
+.fm .hl-fig {
+  margin-bottom: 1.3rem;
+  transition: transform .3s ease;
+}
+
+.fm:hover .hl-fig {
+  transform: translateY(-3px);
+}
+
+.fm h2 {
+  text-align: center;
+  font-size: 1.75rem;
+  font-weight: 800;
+  color: var(--p);
+  margin-bottom: .8rem;
+}
+
+.fm .gd {
+  width: 48px;
+  margin: .5rem auto 1.6rem;
+  border-radius: 5px;
+}
+
+.fm label {
+  display: block;
+  margin-bottom: 1.1rem;
+  color: var(--h);
+  font-size: .88rem;
+  font-weight: 700;
+}
+
+.fm input,
+.fm select {
+  height: 48px;
+  margin-top: .45rem;
+  border: 1px solid var(--g);
+  border-radius: 11px;
+  background: var(--bg);
+  color: var(--tx);
+  transition: border-color .25s, box-shadow .25s, background .25s;
+}
+
+.fm input:hover,
+.fm select:hover {
+  border-color: var(--s);
+}
+
+.fm input:focus,
+.fm select:focus {
+  border-color: var(--p);
+  background: var(--cd);
+  box-shadow: 0 0 0 4px rgba(41, 111, 187, .12);
+}
+
+.fm input::placeholder {
+  color: var(--mu);
+  opacity: .7;
+}
+
+.fm .b.blk {
+  min-height: 49px;
+  margin-top: .5rem;
+  border-radius: 11px;
+  background: var(--p);
+  font-weight: 750;
+  letter-spacing: .2px;
+  box-shadow: 0 5px 15px rgba(17, 82, 154, .17);
+  transition: .25s ease;
+}
+
+.fm .b.blk:hover:not(:disabled) {
+  background: var(--s);
+  transform: translateY(-2px);
+  box-shadow: 0 9px 20px rgba(17, 82, 154, .22);
+}
+
+.fm .b.blk:disabled {
+  opacity: .65;
+  cursor: wait;
+}
+
+.fm .mu.ctr {
+  margin: 1.4rem 0 0;
+  font-size: .84rem;
+  line-height: 2;
+}
+
+.fm .mu.ctr a {
+  color: var(--p);
+  font-weight: 700;
+  transition: color .2s;
+}
+
+.fm .mu.ctr a:hover {
+  color: var(--au);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.fm .msg {
+  padding: .7rem .9rem;
+  margin: .5rem 0;
+  border-radius: 9px;
+  font-size: .82rem;
+  line-height: 1.6;
+  background: #eaf6ee;
+  color: #23834c;
+}
+
+.fm .msg[role="alert"] {
+  background: #fff0ee;
+  color: #c0392b;
+}
+
+@keyframes authCardEnter {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Dark Mode */
+
+:root[data-theme="dark"] .fm {
+  background: var(--cd);
+  border-color: var(--g);
+  box-shadow: 0 12px 35px rgba(0, 0, 0, .2);
+}
+
+:root[data-theme="dark"] .fm input,
+:root[data-theme="dark"] .fm select {
+  background: var(--bg);
+  color: var(--tx);
+}
+
+:root[data-theme="dark"] .fm .msg {
+  background: #153c2b;
+  color: #8be0a9;
+}
+
+:root[data-theme="dark"] .fm .msg[role="alert"] {
+  background: #482522;
+  color: #ffaaa1;
+}
+
+/* Responsive */
+
+@media (max-width: 600px) {
+  .fm {
+    margin: 1.5rem auto;
+    padding: 1.4rem;
+    border-radius: 16px;
+  }
+
+  .fm h2 {
+    font-size: 1.5rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fm,
+  .fm * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
