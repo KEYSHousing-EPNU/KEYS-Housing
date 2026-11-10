@@ -1,4 +1,5 @@
-import { Routes, Route } from "react-router-dom";
+import { Routes, Route, useLocation } from "react-router-dom";
+import useScrollReveal from "./useScrollReveal";
 import Navbar from "./components/Navbar";
 import Footer from "./components/Footer";
 import Home from "./pages/Home";
@@ -17,10 +18,14 @@ import RequireRole from "./components/RequireRole";
 import NotFound from "./pages/NotFound";
 
 export default function App() {
+  const location = useLocation();
+  useScrollReveal();
+
   return (
     <>
       <Navbar />
-      <Routes>
+      <div key={location.pathname} className="page-enter">
+      <Routes location={location}>
         <Route path="/" element={<Home />} />
         <Route path="/explore" element={<Explore />} />
         <Route path="/apartment/:id" element={<Details />} />
@@ -58,6 +63,7 @@ export default function App() {
         />
         <Route path="*" element={<NotFound />} />
       </Routes>
+      </div>
       <Footer />
     </>
   );

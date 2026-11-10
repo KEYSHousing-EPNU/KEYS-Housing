@@ -2,12 +2,15 @@
 import { Link } from "react-router-dom";
 import { useFav } from "../store";
 import { useAuth } from "../auth";
+import { useState } from "react";
 
 export default function AptCard({ a, index = 0 }) {
   const { fav, toggle } = useFav();
   const { user } = useAuth();
   const canSave = !user || user.role === "Student";
   const isSaved = fav.has(a.id);
+  const [broken, setBroken] = useState(false);
+  const showPhoto = a.image && !broken;
 
   return (
     <Link
@@ -16,10 +19,20 @@ export default function AptCard({ a, index = 0 }) {
       style={{ "--card-index": index }}
     >
       <div className="im explore-property-image">
-        <div className="property-image-placeholder">
-          <span className="property-home-icon">⌂</span>
-          <span className="property-image-label">KEYS HOUSING</span>
-        </div>
+        {showPhoto ? (
+          <img
+            className="property-photo"
+            src={a.image}
+            alt={a.name}
+            loading="lazy"
+            onError={() => setBroken(true)}
+          />
+        ) : (
+          <div className="property-image-placeholder">
+            <span className="property-home-icon">⌂</span>
+            <span className="property-image-label">KEYS HOUSING</span>
+          </div>
+        )}
 
         {typeof a.match === "number" && (
           <span className="bg">{a.match}% match</span>

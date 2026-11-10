@@ -180,9 +180,24 @@ def calculate_compatibility(property_data, preferences):
     else:
         reasons.append("Property is outside the preferred area")
 
+    # The same checks as a list the website can show as tick / cross chips.
+    reason_items = [
+        {"key": "budget", "ok": budget_score == 100,
+         "label": "Within budget" if budget_score == 100 else "Outside budget"},
+        {"key": "property_type", "ok": type_score == 100,
+         "label": "Type matches" if type_score == 100 else "Different type"},
+        {"key": "bedrooms", "ok": bedrooms_score == 100,
+         "label": "Enough bedrooms" if bedrooms_score == 100 else "Fewer bedrooms"},
+        {"key": "furnished", "ok": furnished_score == 100,
+         "label": "Furnishing matches" if furnished_score == 100 else "Furnishing differs"},
+        {"key": "location", "ok": location_score == 100,
+         "label": "Preferred area" if location_score == 100 else "Other area"},
+    ]
+
     return {
         "compatibility_score": total_score,
         "explanation": "; ".join(reasons),
+        "reason_items": reason_items,
         "score_breakdown": {
             criterion: {
                 "raw_score": round(scores[criterion], 2),

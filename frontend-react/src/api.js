@@ -55,6 +55,26 @@ export function clearSession() {
   }
 }
 
+/* ---------- photos ---------- */
+
+// The API stores photo addresses like "/uploads/properties/abc.jpg". In
+// development the Vite proxy serves them; for a deployed site they live on the
+// API host, so put VITE_API_URL in front.
+export function imageUrl(path) {
+  if (!path) return "";
+  if (/^(https?:)?\/\//i.test(path) || path.startsWith("data:")) return path;
+  return `${BASE}${path.startsWith("/") ? "" : "/"}${path}`;
+}
+
+// First photo of a property row from /api/properties (primary photo is first).
+export function primaryImage(images) {
+  if (!Array.isArray(images) || images.length === 0) return "";
+  const first = images[0];
+  const raw =
+    typeof first === "string" ? first : first?.image_url || first?.url || "";
+  return imageUrl(raw);
+}
+
 /* ---------- errors ---------- */
 
 // FastAPI sends `detail` as a string for our errors, but as a list of objects
@@ -103,7 +123,11 @@ async function readJson(response) {
 export async function apiFetch(path, { method = "GET", body, auth = false } = {}) {
   const headers = {};
 
-  if (body !== undefined) headers["Content-Type"] = "application/json";
+  // FormData (file uploads) must be sent as-is: the browser then sets the
+  // multipart Content-Type and boundary itself.
+  const isForm = typeof FormData !== "undefined" && body instanceof FormData;
+
+  if (body !== undefined && !isForm) headers["Content-Type"] = "application/json";
 
   const token = auth ? getToken() : null;
   if (token) headers.Authorization = `Bearer ${token}`;
@@ -114,7 +138,7 @@ export async function apiFetch(path, { method = "GET", body, auth = false } = {}
     response = await fetch(`${BASE}${path}`, {
       method,
       headers,
-      body: body !== undefined ? JSON.stringify(body) : undefined,
+      body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
     });
   } catch {
     throw new ApiError(

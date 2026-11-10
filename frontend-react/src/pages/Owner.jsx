@@ -1,5 +1,8 @@
-import { useCallback, useEffect, useState } from "react";
-import { apiFetch } from "../api";
+import { Fragment, useCallback, useEffect, useState } from "react";
+import { apiFetch, imageUrl } from "../api";
+import PhotoPicker from "../components/PhotoPicker";
+import PropertyPhotos from "../components/PropertyPhotos";
+import { uploadPhotos } from "../photoUpload";
 
 const formatDate = (value) =>
   value ? new Date(value).toLocaleDateString("en-GB") : "—";
@@ -33,6 +36,9 @@ export default function Owner() {
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState("");
   const [formOk, setFormOk] = useState("");
+  const [photos, setPhotos] = useState([]);
+  const [progress, setProgress] = useState("");
+  const [openPhotos, setOpenPhotos] = useState(null);
 
   const load = useCallback(async () => {
     try {
@@ -90,13 +96,28 @@ export default function Owner() {
         },
       });
 
-      setFormOk(res.message);
+      let note = res.message;
+
+      if (photos.length) {
+        const { failed } = await uploadPhotos(
+          res.property_id,
+          photos,
+          (n, total) => setProgress(`Uploading photo ${n} of ${total}...`)
+        );
+        if (failed) {
+          note += ` ${failed} photo${failed > 1 ? "s" : ""} could not be uploaded - add them from "My properties".`;
+        }
+      }
+
+      setFormOk(note);
       setForm(EMPTY_FORM);
+      setPhotos([]);
       await load();
     } catch (err) {
       setFormError(err.message);
     } finally {
       setSaving(false);
+      setProgress("");
     }
   };
 
@@ -231,11 +252,16 @@ export default function Owner() {
             Furnished
           </label>
 
+          <div className="wide">
+            <span className="pp-title">Photos (optional)</span>
+            <PhotoPicker files={photos} onChange={setPhotos} disabled={saving} />
+          </div>
+
           {formError && <p className="role-err wide">{formError}</p>}
           {formOk && <p className="msg wide">{formOk}</p>}
 
           <button className="b wide" type="submit" disabled={saving}>
-            {saving ? "Saving..." : "Submit for approval"}
+            {saving ? progress || "Saving..." : "Submit for approval"}
           </button>
         </form>
       </div>
@@ -246,28 +272,62 @@ export default function Owner() {
           <table>
             <thead>
               <tr>
+                <th>Photo</th>
                 <th>Property</th>
                 <th>Area</th>
                 <th>Rent (EGP)</th>
                 <th>Status</th>
                 <th>Requests</th>
+                <th></th>
               </tr>
             </thead>
             <tbody>
               {data.properties.map((p) => (
-                <tr key={p.property_id}>
-                  <td>{p.title}</td>
-                  <td>{p.area}</td>
-                  <td>{p.monthly_rent.toLocaleString("en")}</td>
-                  <td>
-                    <span className={`pill pill-${String(p.status).toLowerCase()}`}>
-                      {p.status}
-                    </span>
-                    <br />
-                    <small className="mu">{STATUS_HINT[p.status] || ""}</small>
-                  </td>
-                  <td>{p.request_count}</td>
-                </tr>
+                <Fragment key={p.property_id}>
+                  <tr>
+                    <td>
+                      {p.images?.[0] ? (
+                        <img
+                          className="ow-thumb"
+                          src={imageUrl(p.images[0])}
+                          alt=""
+                          loading="lazy"
+                        />
+                      ) : (
+                        <span className="ow-thumb ow-thumb-empty">⌂</span>
+                      )}
+                    </td>
+                    <td>{p.title}</td>
+                    <td>{p.area}</td>
+                    <td>{p.monthly_rent.toLocaleString("en")}</td>
+                    <td>
+                      <span className={`pill pill-${String(p.status).toLowerCase()}`}>
+                        {p.status}
+                      </span>
+                      <br />
+                      <small className="mu">{STATUS_HINT[p.status] || ""}</small>
+                    </td>
+                    <td>{p.request_count}</td>
+                    <td>
+                      <button
+                        type="button"
+                        className="b bo ow-photos-btn"
+                        onClick={() =>
+                          setOpenPhotos(openPhotos === p.property_id ? null : p.property_id)
+                        }
+                      >
+                        Photos ({p.images?.length || 0})
+                      </button>
+                    </td>
+                  </tr>
+                  {openPhotos === p.property_id && (
+                    <tr className="ow-photos-row">
+                      <td colSpan={7}>
+                        <PropertyPhotos property={p} onChanged={load} />
+                      </td>
+                    </tr>
+                  )}
+                </Fragment>
               ))}
             </tbody>
           </table>

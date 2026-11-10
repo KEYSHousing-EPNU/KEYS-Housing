@@ -1,8 +1,9 @@
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { apiFetch } from "../api";
+import { apiFetch, imageUrl } from "../api";
 import RoutePlanner from "../components/RoutePlanner";
+import ChatAssistant from "../components/ChatAssistant";
 
 const locations = [
   "حي الشرق",
@@ -15,6 +16,53 @@ const locations = [
 
 // Below this score a property is not a real match for the student.
 const MIN_MATCH_SCORE = 50;
+
+const TOP_N = 5;
+
+const BREAKDOWN_LABELS = {
+  budget: "Budget",
+  property_type: "Type",
+  bedrooms: "Bedrooms",
+  furnished: "Furnishing",
+  location: "Location",
+};
+
+// Number that counts up to its value (skipped for reduced-motion users).
+function CountUp({ value, duration = 900 }) {
+  const reduce =
+    typeof window !== "undefined" &&
+    window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  const [n, setN] = useState(0);
+
+  useEffect(() => {
+    if (reduce) return undefined;
+    let frame;
+    const start = performance.now();
+    const tick = (now) => {
+      const t = Math.min(1, (now - start) / duration);
+      setN(Math.round(value * (1 - Math.pow(1 - t, 3))));
+      if (t < 1) frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [value, duration, reduce]);
+
+  return <>{reduce ? value : n}</>;
+}
+
+function ResultPhoto({ src, title }) {
+  const [broken, setBroken] = useState(false);
+  if (!src || broken) return <div className="ai-thumb ai-thumb-empty">⌂</div>;
+  return (
+    <img
+      className="ai-thumb"
+      src={imageUrl(src)}
+      alt={title}
+      loading="lazy"
+      onError={() => setBroken(true)}
+    />
+  );
+}
 
 const initialForm = {
   minBudget: "1500",
@@ -854,6 +902,200 @@ export default function AI() {
             transition-duration: .01ms !important;
           }
         }
+
+        /* ---------- result cards with photo, chips and bars ---------- */
+        .ai-result {
+          align-items: stretch;
+          animation: aiRise .55s cubic-bezier(.2,.8,.2,1) both;
+          animation-delay: calc(var(--i, 0) * 110ms);
+        }
+        .ai-result:first-child {
+          border-color: color-mix(in srgb,var(--gold) 55%,var(--border));
+          box-shadow: 0 8px 26px color-mix(in srgb,var(--gold) 14%,transparent);
+        }
+        .ai-thumb {
+          width: 96px;
+          min-height: 96px;
+          flex-shrink: 0;
+          align-self: stretch;
+          border-radius: 10px;
+          object-fit: cover;
+          background: var(--surface-3);
+          transition: transform .5s ease;
+        }
+        .ai-result:hover .ai-thumb { transform: scale(1.04); }
+        .ai-thumb-empty {
+          display: grid;
+          place-items: center;
+          color: var(--blue);
+          font-size: 30px;
+          background: linear-gradient(140deg,var(--surface-3),var(--surface-2));
+        }
+        .ai-result-main { flex: 1; min-width: 0; }
+        .ai-result-head {
+          display: flex;
+          align-items: flex-start;
+          justify-content: space-between;
+          gap: 10px;
+        }
+        .ai-rank-tag {
+          display: block;
+          margin-bottom: 4px;
+          color: var(--gold);
+          font-size: 9px;
+          font-weight: 900;
+          letter-spacing: .6px;
+        }
+        .ai-match {
+          position: relative;
+          width: 56px;
+          height: 56px;
+          border: 0;
+          background: conic-gradient(var(--success) var(--pct,0%), var(--surface-3) 0);
+          animation: aiRing .9s ease both;
+        }
+        .ai-match::before {
+          content: "";
+          position: absolute;
+          inset: 5px;
+          border-radius: 50%;
+          background: var(--surface-2);
+        }
+        .ai-match span { position: relative; }
+        .ai-chips {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 5px;
+          margin-top: 10px;
+        }
+        .ai-chip {
+          padding: 3px 8px;
+          border-radius: 20px;
+          font-size: 9px;
+          font-weight: 700;
+          white-space: nowrap;
+        }
+        .ai-chip.ok {
+          background: color-mix(in srgb,var(--success) 13%,transparent);
+          color: var(--success);
+        }
+        .ai-chip.no {
+          background: color-mix(in srgb,#c0453a 11%,transparent);
+          color: #c0453a;
+        }
+        :root[data-theme="dark"] .ai-chip.no { color: #ee8479; }
+        .ai-bars {
+          display: grid;
+          grid-template-columns: repeat(auto-fit,minmax(110px,1fr));
+          gap: 5px 14px;
+          margin-top: 11px;
+        }
+        .ai-bar span {
+          display: block;
+          margin-bottom: 3px;
+          color: var(--muted);
+          font-size: 9px;
+        }
+        .ai-bar i {
+          display: block;
+          height: 4px;
+          overflow: hidden;
+          border-radius: 4px;
+          background: var(--surface-3);
+        }
+        .ai-bar b {
+          display: block;
+          height: 100%;
+          border-radius: 4px;
+          background: linear-gradient(90deg,var(--blue),var(--success));
+          transform-origin: left;
+          animation: aiGrow .9s cubic-bezier(.2,.8,.2,1) both;
+          animation-delay: .25s;
+        }
+
+        /* ---------- loading ---------- */
+        .ai-loading { text-align: center; padding: 6px 0 0; }
+        .ai-loading h4 { margin: 14px 0 6px; color: var(--heading); font-size: 15px; }
+        .ai-loading > p { margin: 0 0 18px; color: var(--muted); font-size: 11px; }
+        .ai-scan {
+          display: flex;
+          justify-content: center;
+          gap: 7px;
+        }
+        .ai-scan span {
+          width: 11px;
+          height: 11px;
+          border-radius: 50%;
+          background: var(--blue);
+          animation: aiBounce 1s ease-in-out infinite;
+        }
+        .ai-scan span:nth-child(2) { animation-delay: .15s; background: var(--gold); }
+        .ai-scan span:nth-child(3) { animation-delay: .3s; }
+        .ai-skel {
+          display: flex;
+          gap: 12px;
+          padding: 13px;
+          margin-bottom: 10px;
+          border: 1px solid var(--border);
+          border-radius: 13px;
+          background: var(--surface-2);
+          animation: aiRise .5s ease both;
+          animation-delay: calc(var(--i) * 90ms);
+        }
+        .ai-skel-img, .ai-skel-lines i {
+          background: linear-gradient(100deg,var(--surface-3) 30%,var(--surface) 50%,var(--surface-3) 70%);
+          background-size: 200% 100%;
+          animation: aiShimmer 1.3s linear infinite;
+        }
+        .ai-skel-img { width: 80px; height: 72px; border-radius: 10px; }
+        .ai-skel-lines { flex: 1; display: grid; gap: 9px; align-content: center; }
+        .ai-skel-lines i { display: block; height: 9px; border-radius: 6px; }
+        .ai-skel-lines i:nth-child(1) { width: 70%; }
+        .ai-skel-lines i:nth-child(2) { width: 45%; }
+        .ai-skel-lines i:nth-child(3) { width: 30%; }
+
+        /* ---------- entrance / hover polish ---------- */
+        .ai-hero { animation: aiRise .7s cubic-bezier(.2,.8,.2,1) both; }
+        .ai-hero-content > * { animation: aiRise .7s cubic-bezier(.2,.8,.2,1) both; }
+        .ai-hero-content > *:nth-child(2) { animation-delay: .1s; }
+        .ai-hero-content > *:nth-child(3) { animation-delay: .2s; }
+        .ai-panel { animation: aiRise .65s cubic-bezier(.2,.8,.2,1) .15s both; }
+        .ai-layout > .ai-panel:last-child { animation-delay: .27s; }
+        .ai-orbit-dot.one { animation: aiPulse 2.4s ease-in-out infinite; }
+        .ai-orbit-dot.two { animation: aiPulse 2.4s ease-in-out .8s infinite; }
+        .ai-orbit-dot.three { animation: aiPulse 2.4s ease-in-out 1.6s infinite; }
+        .ai-orbit-core { animation: aiTilt 6s ease-in-out infinite; }
+        .ai-empty-icon { animation: aiFloat 5s ease-in-out infinite; }
+        .ai-choice:active, .ai-location:active { transform: scale(.97); }
+        .ai-submit { position: relative; overflow: hidden; }
+        .ai-submit::after {
+          content: "";
+          position: absolute;
+          inset: 0;
+          background: linear-gradient(105deg,transparent 35%,#ffffff30 50%,transparent 65%);
+          transform: translateX(-120%);
+        }
+        .ai-submit:not(:disabled):hover::after { transition: transform .8s ease; transform: translateX(120%); }
+
+        @keyframes aiRise { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
+        @keyframes aiGrow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+        @keyframes aiRing { from { opacity: 0; transform: scale(.7) rotate(-90deg); } to { opacity: 1; transform: none; } }
+        @keyframes aiBounce { 0%,100% { transform: translateY(0); opacity: .5; } 50% { transform: translateY(-9px); opacity: 1; } }
+        @keyframes aiShimmer { to { background-position: -200% 0; } }
+        @keyframes aiPulse { 0%,100% { transform: scale(1); opacity: .7; } 50% { transform: scale(1.5); opacity: 1; } }
+        @keyframes aiTilt { 0%,100% { transform: rotate(-7deg); } 50% { transform: rotate(5deg); } }
+
+        @media(max-width:600px) {
+          .ai-thumb { width: 74px; min-height: 74px; }
+          .ai-result-head { flex-direction: column-reverse; }
+          .ai-match { align-self: flex-end; }
+        }
+
+        @media(prefers-reduced-motion:reduce) {
+          .ai-page *, .ai-page *::before, .ai-page *::after {
+            animation: none !important;
+          }
+        }
       `}</style>
 
       <div className="ai-container">
@@ -1073,7 +1315,7 @@ export default function AI() {
                     : error
                       ? "Unable to load recommendations"
                       : submitted
-                        ? `${results.length} matching ${results.length === 1 ? "property" : "properties"} found${results.length > 3 ? " (top 3 shown)" : ""}`
+                        ? `${results.length} matching ${results.length === 1 ? "property" : "properties"} found${results.length > TOP_N ? ` (top ${TOP_N} shown)` : ""}`
                         : "Your personalized results will appear here"}
                 </p>
               </div>
@@ -1095,13 +1337,24 @@ export default function AI() {
               <p>{error}</p>
             </div>
           ) : loading ? (
-            <div className="ai-empty">
-              <div className="ai-empty-icon">⟳</div>
+            <div className="ai-loading" aria-live="polite">
+              <div className="ai-scan">
+                <span />
+                <span />
+                <span />
+              </div>
               <h4>Finding your best matches...</h4>
-              <p>
-                Our recommendation algorithm is analyzing
-                available properties.
-              </p>
+              <p>Scoring every approved property against your preferences.</p>
+              {[0, 1, 2].map((n) => (
+                <div className="ai-skel" key={n} style={{ "--i": n }}>
+                  <div className="ai-skel-img" />
+                  <div className="ai-skel-lines">
+                    <i />
+                    <i />
+                    <i />
+                  </div>
+                </div>
+              ))}
             </div>
           ) : !submitted ? (
             <div className="ai-empty">
@@ -1114,30 +1367,70 @@ export default function AI() {
             </div>
           ) : results.length > 0 ? (
             <>
-              {results.slice(0, 3).map((item, index) => (
-                <Link
-                  key={item.property_id}
-                  to={`/apartment/${item.property_id}`}
-                  className="ai-result"
-                >
-                  <div className="ai-rank">
-                    {String(index + 1).padStart(2, "0")}
-                  </div>
+              {results.slice(0, TOP_N).map((item, index) => {
+                const score = Math.round(item.compatibility_score);
+                const breakdown = item.score_breakdown || {};
 
-                  <div className="ai-result-info">
-                    <h4>{item.title}</h4>
-                    <p>{item.district}, {item.city}</p>
+                return (
+                  <Link
+                    key={item.property_id}
+                    to={`/apartment/${item.property_id}`}
+                    className="ai-result"
+                    style={{ "--i": index }}
+                  >
+                    <ResultPhoto src={item.image_url} title={item.title} />
 
-                    <div className="ai-result-price">
-                      {Number(item.monthly_rent).toLocaleString("en")} EGP / month
+                    <div className="ai-result-main">
+                      <div className="ai-result-head">
+                        <div className="ai-result-info">
+                          <span className="ai-rank-tag">
+                            #{index + 1}{index === 0 ? " · Best match" : ""}
+                          </span>
+                          <h4>{item.title}</h4>
+                          <p>{item.district}, {item.city}</p>
+                          <div className="ai-result-price">
+                            {Number(item.monthly_rent).toLocaleString("en")} EGP / month
+                          </div>
+                        </div>
+
+                        <div
+                          className="ai-match"
+                          style={{ "--pct": `${score}%` }}
+                          aria-label={`${score}% match`}
+                        >
+                          <span><CountUp value={score} />%</span>
+                        </div>
+                      </div>
+
+                      {Array.isArray(item.reason_items) && (
+                        <div className="ai-chips">
+                          {item.reason_items.map((r) => (
+                            <span
+                              key={r.key}
+                              className={`ai-chip ${r.ok ? "ok" : "no"}`}
+                            >
+                              {r.ok ? "✓" : "✕"} {r.label}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+
+                      <div className="ai-bars">
+                        {Object.entries(BREAKDOWN_LABELS).map(([key, label]) =>
+                          breakdown[key] ? (
+                            <div className="ai-bar" key={key} title={`${label}: ${Math.round(breakdown[key].raw_score)}%`}>
+                              <span>{label}</span>
+                              <i>
+                                <b style={{ width: `${Math.round(breakdown[key].raw_score)}%` }} />
+                              </i>
+                            </div>
+                          ) : null
+                        )}
+                      </div>
                     </div>
-                  </div>
-
-                  <div className="ai-match">
-                    {Math.round(item.compatibility_score)}%
-                  </div>
-                </Link>
-              ))}
+                  </Link>
+                );
+              })}
 
               <p className="ai-preview-note">
                 Recommendations are calculated using Weighted Compatibility
@@ -1158,6 +1451,17 @@ export default function AI() {
         </section>
 
         <RoutePlanner />
+
+        <ChatAssistant
+          preferences={{
+            min_budget: Number(form.minBudget),
+            max_budget: Number(form.maxBudget),
+            locations: form.locations,
+            property_type: form.propertyType,
+            min_bedrooms: Number(form.minBedrooms),
+            furnishing: form.furnishing,
+          }}
+        />
       </div>
     </main>
   );

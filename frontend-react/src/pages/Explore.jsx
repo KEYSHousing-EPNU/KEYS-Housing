@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Sieve } from "@lucasmarkes/hairline/react";
 import AptCard from "../components/AptCard";
-import { apiFetch } from "../api";
+import { apiFetch, primaryImage } from "../api";
 
 export default function Explore() {
   const [searchParams] = useSearchParams();
@@ -53,6 +53,7 @@ export default function Explore() {
           type: p.property_type,
           bathrooms: p.bathrooms,
           furnished: p.is_furnished,
+          image: primaryImage(p.images),
         }));
 
         if (active) setApartments(mappedData);

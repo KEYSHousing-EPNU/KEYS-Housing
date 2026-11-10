@@ -77,3 +77,21 @@ The AI Assistant page has a route planner (BFS / Uniform Cost Search) backed by
 `GET /api/routes/locations` and `GET /api/routes?from=apt-0&to=uni-cairo&method=bfs|ucs-cost|ucs-time`.
 It currently runs on **sample data** (`backend/app/algorithms/graph.py`), not real
 fares or timetables. Replace the nodes/edges there with real data before relying on it.
+
+
+## AI Assistant
+
+The AI page combines the existing weighted property recommendation flow and
+route planner with a first-phase conversational assistant.
+
+- `POST /api/ai/recommendations` ranks approved properties using the existing
+  weighted compatibility scoring algorithm.
+- `POST /api/ai/chat` detects supported intents and can return real approved
+  property recommendations using the same recommendation engine.
+- Route questions direct students to the existing Route Planner, which uses
+  BFS for the fewest transitions and UCS for lowest cost or travel time.
+
+The current chat assistant is intent-based and rule-driven. It is **not** an
+LLM-powered chatbot and does not call an external AI provider. Its answers and
+property cards are based on supported intents and database results. An LLM
+integration can be added later using a secured server-side API key if desired.

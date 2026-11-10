@@ -18,3 +18,6 @@ __pycache__/
 node_modules/
 dist/
 build/
+
+# Uploaded photos
+backend/uploads/

@@ -1,9 +1,11 @@
 import logging
 import os
+import re
 from typing import Optional
 
 from fastapi import Depends, FastAPI, HTTPException, Query  # type: ignore
 from fastapi.middleware.cors import CORSMiddleware  # type: ignore
+from fastapi.staticfiles import StaticFiles  # type: ignore
 from pydantic import BaseModel, Field  # type: ignore
 
 from app.algorithms.binary_search import binary_search
@@ -12,6 +14,7 @@ from app.algorithms.search import linear_search
 from app.algorithms.sorting import bubble_sort, merge_sort
 from app.auth import router as auth_router
 from app.portal import router as portal_router
+from app.uploads import UPLOAD_ROOT, ensure_upload_dirs, router as uploads_router
 from app.algorithms import get_sample_graph
 from app.database import get_connection
 from app.routing import find_route, list_locations
@@ -50,12 +53,17 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=_allowed_origins(),
     allow_credentials=False,
-    allow_methods=["*"],
+    allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
     allow_headers=["Authorization", "Content-Type"],
 )
 
 app.include_router(auth_router)
 app.include_router(portal_router)
+app.include_router(uploads_router)
+
+# Uploaded property photos are served as plain files.
+ensure_upload_dirs()
+app.mount("/uploads", StaticFiles(directory=str(UPLOAD_ROOT)), name="uploads")
 
 
 class ContactRequestCreate(BaseModel):
@@ -70,6 +78,20 @@ class AIRecommendationRequest(BaseModel):
     property_type: str
     min_bedrooms: int = Field(..., ge=0)
     furnishing: str
+
+
+class AIChatPreferences(BaseModel):
+    min_budget: float = Field(default=0, ge=0)
+    max_budget: float = Field(default=100000, ge=0)
+    locations: list[str] = Field(default_factory=list)
+    property_type: str = "Apartment"
+    min_bedrooms: int = Field(default=0, ge=0)
+    furnishing: str = "Any"
+
+
+class AIChatRequest(BaseModel):
+    message: str = Field(..., min_length=2, max_length=1000)
+    preferences: Optional[AIChatPreferences] = None
 
 
 @app.get("/")
@@ -1051,11 +1073,30 @@ def get_ai_recommendations(data: AIRecommendationRequest):
                 **result
             })
 
-        # 6. Sort by compatibility score
+        # 6. Sort by compatibility score (cheaper first when scores tie)
         recommendations.sort(
-            key=lambda item: item["compatibility_score"],
-            reverse=True
+            key=lambda item: (
+                -item["compatibility_score"],
+                item["monthly_rent"]
+            )
         )
+
+        # 7. Attach the primary photo to every recommendation
+        for item in recommendations:
+            item["image_url"] = None
+
+        if recommendations:
+            by_id = {r["property_id"]: r for r in recommendations}
+            marks = ",".join("?" for _ in by_id)
+            cursor.execute(f"""
+                SELECT PropertyID, ImageURL
+                FROM PropertyImages
+                WHERE PropertyID IN ({marks})
+                ORDER BY IsPrimary ASC, UploadedAt ASC
+            """, list(by_id))
+            # Ordered so the primary photo is written last and wins.
+            for img in cursor.fetchall():
+                by_id[img.PropertyID]["image_url"] = img.ImageURL
 
         return {
             "algorithm": "Weighted Compatibility Scoring",
@@ -1079,6 +1120,133 @@ def get_ai_recommendations(data: AIRecommendationRequest):
     finally:
         if conn is not None:
             conn.close()
+
+
+@app.post("/api/ai/chat")
+def ai_chat(data: AIChatRequest):
+    """
+    Phase-one conversational assistant.
+
+    This is an intent-based assistant, not an external generative LLM.
+    It uses the existing recommendation engine and returns real approved
+    properties from the database when the user asks for suggestions.
+    """
+    message = data.message.strip()
+    normalized = message.casefold()
+
+    recommendation_terms = (
+        "recommend", "recommendation", "find", "search", "apartment",
+        "property", "properties", "housing", "رشح", "رشحلي", "رشح لي",
+        "دور", "ابحث", "عايز", "عاوزه", "عاوز", "شقة", "سكن",
+        "عقار", "عقارات", "مناسب"
+    )
+    route_terms = (
+        "route", "transport", "transportation", "مواصلات",
+        "اوصل", "أوصل", "ازاي اوصل", "كيف اصل", "طريق"
+    )
+    compare_terms = (
+        "compare", "comparison", "فرق", "قارن", "مقارنة", "الاتنين"
+    )
+    cheapest_terms = (
+        "cheap", "cheapest", "lowest", "أرخص", "ارخص", "الأقل تكلفة",
+        "اقل تكلفة", "أوفر", "اوفر"
+    )
+
+    if any(term in normalized for term in route_terms):
+        return {
+            "intent": "route_help",
+            "message": (
+                "أقدر أساعدك في اختيار طريقة الوصول. افتح Route Planner "
+                "أسفل صفحة AI وحدد نقطة البداية والجامعة، ثم اختر أقل تكلفة "
+                "أو أقل وقت. النتائج تعتمد على بيانات شبكة الطرق المتاحة."
+            ),
+            "recommendations": []
+        }
+
+    if any(term in normalized for term in compare_terms):
+        return {
+            "intent": "compare_help",
+            "message": (
+                "للمقارنة الدقيقة، افتح العقارات التي تريد مقارنتها وأرسل "
+                "أسماءها أو أرقامها. سأقارن السعر ونوع العقار والغرف "
+                "والموقع والتوافق بناءً على البيانات المتاحة."
+            ),
+            "recommendations": []
+        }
+
+    if any(term in normalized for term in recommendation_terms):
+        prefs = data.preferences or AIChatPreferences()
+
+        # If the student mentions a budget in the message, use it for this
+        # search instead of silently ignoring the natural-language number.
+        budget_context = (
+            "جنيه", "ميزانية", "في حدود", "اقل من", "أقل من",
+            "حد أقصى", "حد اقصى", "egp", "budget", "under", "below"
+        )
+        if any(term in normalized for term in budget_context):
+            amounts = [
+                float(value.replace(",", ""))
+                for value in re.findall(r"\d[\d,]*(?:\.\d+)?", message)
+            ]
+            if len(amounts) >= 2:
+                prefs.min_budget = min(amounts[0], amounts[1])
+                prefs.max_budget = max(amounts[0], amounts[1])
+            elif len(amounts) == 1:
+                prefs.min_budget = 0
+                prefs.max_budget = amounts[0]
+
+        if prefs.min_budget > prefs.max_budget:
+            raise HTTPException(
+                status_code=400,
+                detail="Minimum budget cannot exceed maximum budget"
+            )
+
+        result = get_ai_recommendations(
+            AIRecommendationRequest(
+                min_budget=prefs.min_budget,
+                max_budget=prefs.max_budget,
+                locations=prefs.locations,
+                property_type=prefs.property_type,
+                min_bedrooms=prefs.min_bedrooms,
+                furnishing=prefs.furnishing
+            )
+        )
+        properties = result.get("recommendations", [])
+
+        if any(term in normalized for term in cheapest_terms):
+            properties = sorted(
+                properties,
+                key=lambda item: item.get("monthly_rent", float("inf"))
+            )
+
+        properties = properties[:3]
+        if not properties:
+            answer = (
+                "ملقتش عقارات معتمدة تطابق التفضيلات الحالية. جرّب توسّع "
+                "الميزانية أو تختار مناطق إضافية."
+            )
+        elif any(term in normalized for term in cheapest_terms):
+            answer = "دي أقل 3 اختيارات سعرًا من العقارات المعتمدة والمتاحة وفقًا لتفضيلاتك:"
+        else:
+            answer = "حللت العقارات المعتمدة باستخدام نظام التوافق الحالي. دي أفضل الاختيارات لك:"
+
+        return {
+            "intent": "property_recommendation",
+            "message": answer,
+            "algorithm": result.get("algorithm"),
+            "recommendations": properties
+        }
+
+    return {
+        "intent": "general_help",
+        "message": (
+            "أنا مساعد KEYS Housing. أقدر أساعدك في العثور على سكن مناسب "
+            "باستخدام تفضيلاتك، أو ترتيب الاختيارات حسب السعر، أو إرشادك "
+            "لاستخدام مخطط المواصلات. جرّب مثلًا: "
+            "«رشحلي شقة في حدود 2500 جنيه» أو «عايز أرخص اختيار»."
+        ),
+        "recommendations": []
+    }
 
 
 @app.get("/api/owner/dashboard")
@@ -1126,10 +1294,23 @@ def owner_dashboard(
                 "monthly_rent": float(row.MonthlyRent),
                 "status": row.Status,
                 "area": row.District or row.City,
-                "request_count": row.RequestCount
+                "request_count": row.RequestCount,
+                "images": []
             }
             for row in cursor.fetchall()
         ]
+
+        if properties:
+            by_id = {p["property_id"]: p for p in properties}
+            marks = ",".join("?" for _ in by_id)
+            cursor.execute(f"""
+                SELECT PropertyID, ImageURL, IsPrimary
+                FROM PropertyImages
+                WHERE PropertyID IN ({marks})
+                ORDER BY IsPrimary DESC, UploadedAt DESC
+            """, list(by_id))
+            for img in cursor.fetchall():
+                by_id[img.PropertyID]["images"].append(img.ImageURL)
 
         cursor.execute("""
             SELECT

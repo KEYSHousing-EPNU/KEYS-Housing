@@ -1,0 +1,111 @@
+/* =====================================================
+   KEYS HOUSING - motion layer
+   Page transitions, scroll reveal, photos, upload UI.
+   Everything respects "reduce motion".
+===================================================== */
+
+/* ---------- page transition ---------- */
+.page-enter { animation: pageEnter .45s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes pageEnter {
+  from { opacity: 0; transform: translateY(14px); }
+  to   { opacity: 1; transform: none; }
+}
+
+/* ---------- scroll reveal (classes are added by useScrollReveal) ---------- */
+.rv {
+  opacity: 0;
+  transform: translateY(26px);
+  transition: opacity .6s ease, transform .6s cubic-bezier(.2,.8,.2,1);
+  transition-delay: var(--rv-delay, 0ms);
+}
+.rv.rv-in { opacity: 1; transform: none; }
+/* once shown, hover effects of cards must not be delayed */
+.rv.rv-in.card, .rv.rv-in.cd { transition-delay: 0ms; }
+
+/* ---------- buttons, links, cards ---------- */
+.b { transition: background .2s, transform .15s, box-shadow .2s; }
+.b:hover { transform: translateY(-2px); box-shadow: 0 8px 18px #11529a33; }
+.b:active { transform: translateY(0) scale(.97); box-shadow: none; }
+.b:disabled { opacity: .6; cursor: not-allowed; transform: none; box-shadow: none; }
+
+.nav a { position: relative; transition: color .2s; }
+.nav a:not(.lg):not(.nb)::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  bottom: -5px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--au);
+  transform: scaleX(0);
+  transition: transform .25s ease;
+}
+.nav a:not(.lg):not(.nb):hover::after { transform: scaleX(1); }
+
+.cd { transition: transform .25s ease, box-shadow .25s ease; }
+.g3 > .cd:hover { transform: translateY(-4px); box-shadow: 0 10px 26px #11529a22; }
+
+.st { background: linear-gradient(120deg, var(--h), var(--s)); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+
+/* ---------- property photos on cards ---------- */
+.property-photo {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  background: linear-gradient(135deg, #11529A, #296FBB);
+  animation: photoIn .6s ease both;
+  transition: transform .6s ease;
+}
+.explore-property-card:hover .property-photo { transform: scale(1.07); }
+.explore-property-image { overflow: hidden; }
+@keyframes photoIn { from { opacity: 0; filter: blur(8px); } to { opacity: 1; filter: none; } }
+
+/* ---------- details gallery ---------- */
+.dt-fade-img { animation: photoIn .5s ease both; }
+.dt-clickable { padding: 0; border: 0; cursor: pointer; display: block; transition: transform .25s ease, box-shadow .25s ease; }
+.dt-clickable:hover { transform: scale(1.02); box-shadow: 0 8px 22px #0003; }
+.dt-clickable img { transition: transform .5s ease; }
+.dt-clickable:hover img { transform: scale(1.08); }
+.dt-thumbs { display: flex; gap: .5rem; overflow-x: auto; margin: -.8rem 0 1.6rem; padding-bottom: 4px; }
+.dt-thumb { flex: none; width: 84px; height: 60px; padding: 0; border: 2px solid transparent; border-radius: 10px; overflow: hidden; cursor: pointer; opacity: .65; background: var(--s); transition: opacity .2s, border-color .2s, transform .2s; }
+.dt-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.dt-thumb:hover { opacity: 1; transform: translateY(-2px); }
+.dt-thumb.is-active { opacity: 1; border-color: var(--au); }
+
+/* ---------- photo picker (owner) ---------- */
+.pp-title { display: block; margin-bottom: .3rem; font-weight: 600; font-size: .88rem; }
+.pp-drop {
+  display: flex; flex-direction: column; align-items: center; gap: .25rem;
+  padding: 1.3rem 1rem; text-align: center; cursor: pointer;
+  border: 2px dashed var(--g); border-radius: 14px; background: var(--bg);
+  transition: border-color .2s, background .2s, transform .2s;
+}
+.pp-drop:hover, .pp-drop:focus-visible, .pp-drop.is-drag { border-color: var(--s); background: color-mix(in srgb, var(--s) 7%, var(--cd)); }
+.pp-drop.is-drag { transform: scale(1.01); }
+.pp-drop.is-off { opacity: .55; cursor: not-allowed; }
+.pp-drop strong { color: var(--h); font-size: .92rem; }
+.pp-drop small { color: var(--mu); font-size: .76rem; }
+.pp-icon { font-size: 1.7rem; color: var(--s); animation: ppBob 2.2s ease-in-out infinite; }
+@keyframes ppBob { 50% { transform: translateY(-5px); } }
+.pp-error { margin: .5rem 0 0; }
+.pp-grid { list-style: none; margin: .8rem 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: .6rem; }
+.pp-item { position: relative; aspect-ratio: 4 / 3; border-radius: 10px; overflow: hidden; border: 1px solid var(--g); animation: ppPop .35s cubic-bezier(.2,.8,.2,1) both; }
+.pp-item img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.pp-cover { position: absolute; inset-inline-start: 6px; bottom: 6px; padding: 1px 8px; border-radius: 99px; background: #071b32b8; color: #fff; font-size: .66rem; font-weight: 700; }
+.pp-remove { position: absolute; top: 5px; inset-inline-end: 5px; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background: #071b32c4; color: #fff; font-size: 1rem; line-height: 1; cursor: pointer; transition: background .2s, transform .2s; }
+.pp-remove:hover { background: #c0392b; transform: scale(1.12); }
+@keyframes ppPop { from { opacity: 0; transform: scale(.85); } to { opacity: 1; transform: none; } }
+
+.ow-thumb { display: block; width: 64px; height: 48px; border-radius: 8px; object-fit: cover; }
+.ow-thumb-empty { display: grid; place-items: center; background: var(--s); color: #fff; font-size: 1.3rem; }
+.ow-photos-btn { padding: .3rem .7rem; font-size: .8rem; white-space: nowrap; }
+.ow-photos-row td { background: color-mix(in srgb, var(--s) 5%, var(--cd)); animation: pageEnter .3s ease both; }
+.ph-panel { padding: .4rem 0; }
+
+/* ---------- reduced motion ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .page-enter, .property-photo, .dt-fade-img, .pp-item, .pp-icon, .ow-photos-row td { animation: none !important; }
+  .rv { opacity: 1 !important; transform: none !important; transition: none !important; }
+  .b, .cd, .dt-clickable, .dt-thumb, .pp-drop { transition: none !important; }
+}

@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import AptCard from "../components/AptCard";
 import { useFav } from "../store";
-import { apiFetch } from "../api";
+import { apiFetch, imageUrl, primaryImage } from "../api";
 import { useAuth } from "../auth";
 import NotFound from "./NotFound";
 
@@ -18,6 +18,7 @@ export default function Details() {
   const [properties, setProperties] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [activePhoto, setActivePhoto] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -26,6 +27,7 @@ export default function Details() {
       try {
         setLoading(true);
         setError("");
+        setActivePhoto(0);
 
         const data = await apiFetch("/api/properties");
 
@@ -100,6 +102,7 @@ export default function Details() {
           : image?.image_url || image?.url || image?.file_url
       )
       .filter(Boolean)
+      .map(imageUrl)
     : [];
 
   const similar = properties
@@ -119,6 +122,10 @@ export default function Details() {
       beds: item.bedrooms,
       price: Number(item.monthly_rent),
       match: null,
+      type: item.property_type,
+      bathrooms: item.bathrooms,
+      furnished: item.is_furnished,
+      image: primaryImage(item.images),
     }));
 
   return (
@@ -440,8 +447,13 @@ export default function Details() {
 
       <div className="dt-gallery">
         <div className="dt-main-image">
-          {images[0] ? (
-            <img src={images[0]} alt={property.title} />
+          {images[activePhoto] ? (
+            <img
+              key={images[activePhoto]}
+              className="dt-fade-img"
+              src={images[activePhoto]}
+              alt={property.title}
+            />
           ) : (
             <div className="dt-placeholder">
               <span>⌂</span>
@@ -452,17 +464,47 @@ export default function Details() {
         </div>
 
         <div className="dt-side-gallery">
-          {[images[1], images[2]].map((src, index) => (
-            <div className="dt-side-image" key={index}>
-              {src ? (
-                <img src={src} alt={`${property.title} ${index + 2}`} />
-              ) : (
+          {images.length > 1 ? (
+            images
+              .map((src, index) => ({ src, index }))
+              .filter(({ index }) => index !== activePhoto)
+              .slice(0, 2)
+              .map(({ src, index }) => (
+                <button
+                  type="button"
+                  className="dt-side-image dt-clickable"
+                  key={src}
+                  onClick={() => setActivePhoto(index)}
+                  aria-label={`Show photo ${index + 1}`}
+                >
+                  <img src={src} alt={`${property.title} ${index + 1}`} loading="lazy" />
+                </button>
+              ))
+          ) : (
+            [0, 1].map((n) => (
+              <div className="dt-side-image" key={n}>
                 <div className="dt-photo-placeholder">⌂</div>
-              )}
-            </div>
-          ))}
+              </div>
+            ))
+          )}
         </div>
       </div>
+
+      {images.length > 3 && (
+        <div className="dt-thumbs">
+          {images.map((src, index) => (
+            <button
+              type="button"
+              key={src}
+              className={`dt-thumb ${index === activePhoto ? "is-active" : ""}`}
+              onClick={() => setActivePhoto(index)}
+              aria-label={`Show photo ${index + 1}`}
+            >
+              <img src={src} alt="" loading="lazy" />
+            </button>
+          ))}
+        </div>
+      )}
 
       <div className="dt-layout">
         <main>

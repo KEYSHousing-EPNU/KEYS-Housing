@@ -1,7 +1,7 @@
 
 import { useEffect, useState } from "react";
 import AptCard from "./AptCard";
-import { apiFetch } from "../api";
+import { apiFetch, primaryImage } from "../api";
 
 export default function Featured() {
   const [apartments, setApartments] = useState([]);
@@ -25,6 +25,10 @@ export default function Featured() {
             beds: p.bedrooms,
             price: Number(p.monthly_rent),
             match: null,
+            type: p.property_type,
+            bathrooms: p.bathrooms,
+            furnished: p.is_furnished,
+            image: primaryImage(p.images),
           }));
 
         setApartments(mappedData.slice(0, 3));
