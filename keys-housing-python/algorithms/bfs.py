@@ -27,6 +27,12 @@ def _fail(code, message):
     return _result(False, [], [], {"code": code, "message": message})
 
 
+def _no_transit(graph, start):
+    """Apartments can only be the start or the goal, never a stop in between."""
+    return {i for i, n in (graph.get("nodes") or {}).items()
+            if n.get("type") == "apartment" and i != start}
+
+
 def bfs(graph, start, goal):
     """Return the fewest-edge path from `start` to `goal`.
 
@@ -46,6 +52,7 @@ def bfs(graph, start, goal):
         return _result(True, [start], [start])
 
     # ---- BFS ----
+    no_transit = _no_transit(graph, start)
     queue = deque([start])      # FIFO queue
     seen = {start}              # discovered nodes (queued or expanded)
     parent = {}                 # child -> parent, to rebuild the path
@@ -59,6 +66,8 @@ def bfs(graph, start, goal):
             nxt = edge["to"]
             if nxt not in adj or nxt in seen:
                 continue
+            if nxt in no_transit and nxt != goal:
+                continue      # an apartment is never a stop on the way
             seen.add(nxt)
             parent[nxt] = current
 

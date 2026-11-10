@@ -72,6 +72,8 @@ def ucs(graph, start, goal, weight_key="cost"):
         return _result(True, [start], 0, [start])
 
     # ---- UCS ----
+    no_transit = {i for i, n in (graph.get("nodes") or {}).items()
+                  if n.get("type") == "apartment" and i != start}
     counter = itertools.count()          # tie-breaker -> deterministic order
     pq = [(0, next(counter), start)]     # (cost so far, seq, node)
     best = {start: 0}                    # cheapest known cost to each node
@@ -99,6 +101,8 @@ def ucs(graph, start, goal, weight_key="cost"):
             nxt = e["to"]
             if nxt not in adj or nxt in closed:
                 continue
+            if nxt in no_transit and nxt != goal:
+                continue      # an apartment is never a stop on the way
             ng = g + e[weight_key]
             if nxt not in best or ng < best[nxt]:    # found a cheaper way
                 best[nxt] = ng

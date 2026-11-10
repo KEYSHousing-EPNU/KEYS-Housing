@@ -1,9 +1,12 @@
 
 import { Link } from "react-router-dom";
 import { useFav } from "../store";
+import { useAuth } from "../auth";
 
 export default function AptCard({ a, index = 0 }) {
   const { fav, toggle } = useFav();
+  const { user } = useAuth();
+  const canSave = !user || user.role === "Student";
   const isSaved = fav.has(a.id);
 
   return (
@@ -22,6 +25,7 @@ export default function AptCard({ a, index = 0 }) {
           <span className="bg">{a.match}% match</span>
         )}
 
+        {canSave && (
         <button
           type="button"
           className={`hb ${isSaved ? "is-saved" : ""}`}
@@ -36,6 +40,7 @@ export default function AptCard({ a, index = 0 }) {
         >
           {isSaved ? "♥" : "♡"}
         </button>
+        )}
 
         <span className="property-type">
           {a.type || "Property"}

@@ -27,6 +27,7 @@ if not SECRET_KEY:
     )
 
 ALGORITHM = "HS256"
+VALID_ROLES = ("Student", "Owner", "Admin")
 ACCESS_TOKEN_EXPIRE_MINUTES = 60
 
 
@@ -110,7 +111,7 @@ def get_current_user(
     user_id = payload.get("sub")
     role = payload.get("role")
 
-    if not user_id or role not in ["Student", "Owner"]:
+    if not user_id or role not in VALID_ROLES:
         raise HTTPException(
             status_code=401,
             detail="Invalid token data",
@@ -130,3 +131,21 @@ def get_current_user(
         "user_id": user_id,
         "role": role
     }
+
+
+
+def require_role(*allowed_roles: str):
+    """Dependency factory: only let the given roles in (403 otherwise).
+
+    Usage:  current_user: dict = Depends(require_role("Admin"))
+    """
+
+    def checker(current_user: dict = Depends(get_current_user)):
+        if current_user["role"] not in allowed_roles:
+            raise HTTPException(
+                status_code=403,
+                detail="You do not have permission to do this"
+            )
+        return current_user
+
+    return checker

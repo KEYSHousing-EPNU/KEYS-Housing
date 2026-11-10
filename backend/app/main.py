@@ -11,6 +11,7 @@ from app.algorithms.recommendation import calculate_compatibility
 from app.algorithms.search import linear_search
 from app.algorithms.sorting import bubble_sort, merge_sort
 from app.auth import router as auth_router
+from app.portal import router as portal_router
 from app.algorithms import get_sample_graph
 from app.database import get_connection
 from app.routing import find_route, list_locations
@@ -54,6 +55,7 @@ app.add_middleware(
 )
 
 app.include_router(auth_router)
+app.include_router(portal_router)
 
 
 class ContactRequestCreate(BaseModel):
@@ -97,6 +99,8 @@ def health_check():
 
 @app.get("/api/properties")
 def get_properties():
+    conn = None
+
     try:
         conn = get_connection()
         cursor = conn.cursor()
@@ -169,7 +173,6 @@ def get_properties():
             }
 
         if not properties:
-            conn.close()
             return []
 
         # 2. Get property images
@@ -205,19 +208,16 @@ def get_properties():
                 "amenity_name": row.AmenityName
             })
 
-        result = list(properties.values())
-        conn.close()
-
-        return result
+        return list(properties.values())
 
     except Exception as error:
-        try:
-            conn.close()
-        except Exception:
-            pass
-
         raise _server_error("Could not retrieve properties", error)
-    
+
+    finally:
+        if conn is not None:
+            conn.close()
+
+
 @app.get("/api/properties/search")
 def search_properties(
     q: Optional[str] = None,

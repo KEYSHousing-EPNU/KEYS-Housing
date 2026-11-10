@@ -4,7 +4,7 @@ import pyodbc  # type: ignore
 
 # Connection settings come from environment variables (or backend/.env),
 # so every teammate can use their own SQL Server without editing code.
-SERVER = os.getenv("KEYS_DB_SERVER", "3MMD-8067473832")
+SERVER = os.getenv("KEYS_DB_SERVER", "localhost\\SQLEXPRESS")
 DATABASE = os.getenv("KEYS_DB_NAME", "KEYS_Housing")
 DB_USER = os.getenv("KEYS_DB_USER")
 DB_PASSWORD = os.getenv("KEYS_DB_PASSWORD")

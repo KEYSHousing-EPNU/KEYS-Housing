@@ -3,14 +3,43 @@ import { useState } from "react";
 import { Link, NavLink, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth";
 
-const links = [
+// What each kind of visitor sees in the menu.
+const COMMON = [
   ["Home", "/"],
   ["Explore", "/explore"],
-  ["AI Assistant", "/ai"],
-  ["How it works", "/how"],
-  ["About", "/about"],
-  ["Contact", "/contact"],
 ];
+
+function menuFor(role) {
+  if (role === "Admin") return [["Admin panel", "/admin"]];
+
+  if (role === "Owner") {
+    return [
+      ["Home", "/"],
+      ["My dashboard", "/owner"],
+      ["How it works", "/how"],
+      ["About", "/about"],
+    ];
+  }
+
+  if (role === "Student") {
+    return [
+      ...COMMON,
+      ["AI Assistant", "/ai"],
+      ["My requests", "/my-requests"],
+      ["How it works", "/how"],
+      ["About", "/about"],
+    ];
+  }
+
+  // Not logged in
+  return [
+    ...COMMON,
+    ["AI Assistant", "/ai"],
+    ["How it works", "/how"],
+    ["About", "/about"],
+    ["Contact", "/contact"],
+  ];
+}
 
 export default function Navbar() {
   const [dark, setDark] = useState(
@@ -19,6 +48,10 @@ export default function Navbar() {
   const [menuOpen, setMenuOpen] = useState(false);
   const { user, signOut } = useAuth();
   const navigate = useNavigate();
+
+  const role = user?.role;
+  const links = menuFor(role);
+  const showFavorites = !role || role === "Student";
 
   const firstName = user?.full_name?.trim().split(/\s+/)[0] || "Account";
 
@@ -71,9 +104,11 @@ export default function Navbar() {
           ))}
 
           <div className="mobile-actions">
-            <NavLink to="/favorites" onClick={closeMenu}>
-              ♡ Favorites
-            </NavLink>
+            {showFavorites && (
+              <NavLink to="/favorites" onClick={closeMenu}>
+                ♡ Favorites
+              </NavLink>
+            )}
             {user ? (
               <>
                 <span className="nav-user">Hi, {firstName}</span>
@@ -103,18 +138,20 @@ export default function Navbar() {
         </div>
 
         <div className="nav-actions">
-          <NavLink
-            className="favorite-link"
-            to="/favorites"
-            aria-label="Favorites"
-            title="Favorites"
-          >
-            ♡
-          </NavLink>
+          {showFavorites && (
+            <NavLink
+              className="favorite-link"
+              to="/favorites"
+              aria-label="Favorites"
+              title="Favorites"
+            >
+              ♡
+            </NavLink>
+          )}
 
           {user ? (
             <>
-              <span className="nav-user login-link">Hi, {firstName}</span>
+              <span className="nav-user login-link">Hi, {firstName}{role ? <small> · {role}</small> : null}</span>
 
               <button
                 type="button"

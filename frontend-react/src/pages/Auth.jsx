@@ -88,10 +88,23 @@ export default function Auth({ mode }) {
       // Return to the page that asked for login (e.g. Contact owner),
       // otherwise go to Explore.
       const from = location.state?.from;
+      const role = data.user?.role;
 
-      nav(from?.pathname || "/explore", {
+      // Each kind of account lands on its own page.
+      const home =
+        role === "Admin" ? "/admin" : role === "Owner" ? "/owner" : "/explore";
+
+      // Only go back to the page that asked for login if this role may use it.
+      const back =
+        from?.pathname &&
+        !(role === "Admin" && from.pathname !== "/admin") &&
+        !(role === "Owner" && from.pathname === "/contact")
+          ? from
+          : null;
+
+      nav(back?.pathname || home, {
         replace: true,
-        state: from?.state,
+        state: back?.state,
       });
     } catch (err) {
       setError(err.message || "Unable to connect to the server.");

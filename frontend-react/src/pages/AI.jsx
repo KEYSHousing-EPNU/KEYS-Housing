@@ -13,6 +13,9 @@ const locations = [
   "الشهداء",
 ];
 
+// Below this score a property is not a real match for the student.
+const MIN_MATCH_SCORE = 50;
+
 const initialForm = {
   minBudget: "1500",
   maxBudget: "3000",
@@ -85,7 +88,10 @@ export default function AI() {
         body: payload,
       });
 
-      setResults(data?.recommendations || []);
+      const all = Array.isArray(data?.recommendations)
+        ? data.recommendations
+        : [];
+      setResults(all.filter((r) => r.compatibility_score >= MIN_MATCH_SCORE));
       setSubmitted(true);
     } catch (err) {
       setError(err.message || "Unable to connect to the server.");
@@ -1067,7 +1073,7 @@ export default function AI() {
                     : error
                       ? "Unable to load recommendations"
                       : submitted
-                        ? `${results.length} matching properties found`
+                        ? `${results.length} matching ${results.length === 1 ? "property" : "properties"} found${results.length > 3 ? " (top 3 shown)" : ""}`
                         : "Your personalized results will appear here"}
                 </p>
               </div>
@@ -1141,10 +1147,10 @@ export default function AI() {
           ) : (
             <div className="ai-empty">
               <div className="ai-empty-icon">⌕</div>
-              <h4>No properties found</h4>
+              <h4>No matching properties</h4>
               <p>
-                There are currently no approved properties available.
-                Try changing your preferences.
+                No approved property fits these preferences well enough.
+                Try widening the budget or choosing more areas.
               </p>
             </div>
           )}

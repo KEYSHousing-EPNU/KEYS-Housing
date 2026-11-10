@@ -1,12 +1,13 @@
 
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { Lockers } from "@lucasmarkes/hairline/react";
 import Featured from "../components/Featured";
 import HowItWorks from "../components/HowItWorks";
 
 export default function Home() {
   const [search, setSearch] = useState("");
+  const navigate = useNavigate();
 
   const exploreLink = search.trim()
     ? `/explore?search=${encodeURIComponent(search.trim())}`
@@ -39,7 +40,7 @@ export default function Home() {
                 onChange={(e) => setSearch(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key === "Enter") {
-                    window.location.href = exploreLink;
+                    navigate(exploreLink);
                   }
                 }}
               />

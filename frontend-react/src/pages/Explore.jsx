@@ -42,7 +42,7 @@ export default function Explore() {
 
         const mappedData = data.map((p) => ({
           id: p.property_id,
-          name: p.title,
+          name: p.title || "Untitled",
           area:
             p.location?.district ||
             p.location?.city ||

@@ -11,6 +11,9 @@ import How from "./pages/How";
 import About from "./pages/About";
 import Contact from "./pages/Contact";
 import Owner from "./pages/Owner";
+import Admin from "./pages/Admin";
+import MyRequests from "./pages/MyRequests";
+import RequireRole from "./components/RequireRole";
 import NotFound from "./pages/NotFound";
 
 export default function App() {
@@ -29,7 +32,30 @@ export default function App() {
         <Route path="/how" element={<How />} />
         <Route path="/about" element={<About />} />
         <Route path="/contact" element={<Contact />} />
-        <Route path="/owner" element={<Owner />} />
+        <Route
+          path="/owner"
+          element={
+            <RequireRole roles={["Owner"]}>
+              <Owner />
+            </RequireRole>
+          }
+        />
+        <Route
+          path="/my-requests"
+          element={
+            <RequireRole roles={["Student"]}>
+              <MyRequests />
+            </RequireRole>
+          }
+        />
+        <Route
+          path="/admin"
+          element={
+            <RequireRole roles={["Admin"]}>
+              <Admin />
+            </RequireRole>
+          }
+        />
         <Route path="*" element={<NotFound />} />
       </Routes>
       <Footer />

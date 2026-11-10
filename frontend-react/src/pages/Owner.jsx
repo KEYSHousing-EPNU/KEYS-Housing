@@ -1,66 +1,104 @@
-import { useEffect, useState } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { useCallback, useEffect, useState } from "react";
 import { apiFetch } from "../api";
-import { useAuth } from "../auth";
 
 const formatDate = (value) =>
   value ? new Date(value).toLocaleDateString("en-GB") : "—";
 
+const EMPTY_FORM = {
+  title: "",
+  description: "",
+  property_type: "Apartment",
+  monthly_rent: "",
+  bedrooms: "1",
+  bathrooms: "1",
+  capacity: "1",
+  is_furnished: false,
+  location_id: "",
+};
+
+const STATUS_HINT = {
+  Pending: "Waiting for admin approval",
+  Approved: "Visible to students",
+  Rejected: "Rejected by admin",
+};
+
+// Route access is checked by <RequireRole> in App.jsx (and again by the server).
 export default function Owner() {
-  const { user } = useAuth();
-  const location = useLocation();
-
-  const isOwner = user?.role === "Owner";
-
   const [data, setData] = useState(null);
+  const [locations, setLocations] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
+  const [form, setForm] = useState(EMPTY_FORM);
+  const [saving, setSaving] = useState(false);
+  const [formError, setFormError] = useState("");
+  const [formOk, setFormOk] = useState("");
+
+  const load = useCallback(async () => {
+    try {
+      const [dashboard, locs] = await Promise.all([
+        apiFetch("/api/owner/dashboard", { auth: true }),
+        apiFetch("/api/locations"),
+      ]);
+      setData(dashboard);
+      setLocations(Array.isArray(locs) ? locs : []);
+      setError("");
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
-    if (!isOwner) return;
+    load();
+  }, [load]);
 
-    let active = true;
+  const change = (e) => {
+    const { name, value, type, checked } = e.target;
+    setForm((f) => ({ ...f, [name]: type === "checkbox" ? checked : value }));
+    setFormError("");
+    setFormOk("");
+  };
 
-    apiFetch("/api/owner/dashboard", { auth: true })
-      .then((result) => {
-        if (active) setData(result);
-      })
-      .catch((err) => {
-        if (active) setError(err.message);
-      })
-      .finally(() => {
-        if (active) setLoading(false);
+  const submit = async (e) => {
+    e.preventDefault();
+    setFormError("");
+    setFormOk("");
+
+    if (!form.location_id) {
+      setFormError("Please choose a location.");
+      return;
+    }
+
+    try {
+      setSaving(true);
+
+      const res = await apiFetch("/api/owner/properties", {
+        method: "POST",
+        auth: true,
+        body: {
+          title: form.title.trim(),
+          description: form.description.trim() || null,
+          property_type: form.property_type,
+          monthly_rent: Number(form.monthly_rent),
+          bedrooms: Number(form.bedrooms),
+          bathrooms: Number(form.bathrooms),
+          capacity: Number(form.capacity),
+          is_furnished: form.is_furnished,
+          location_id: Number(form.location_id),
+        },
       });
 
-    return () => {
-      active = false;
-    };
-  }, [isOwner]);
-
-  if (!user) {
-    return (
-      <div className="w">
-        <div className="cd empty">
-          <h2>Owner dashboard</h2>
-          <p className="mu">Please log in with your owner account.</p>
-          <Link className="b" to="/login" state={{ from: location }}>
-            Log in
-          </Link>
-        </div>
-      </div>
-    );
-  }
-
-  if (!isOwner) {
-    return (
-      <div className="w">
-        <div className="cd empty">
-          <h2>Owner dashboard</h2>
-          <p className="mu">This page is only for property owner accounts.</p>
-        </div>
-      </div>
-    );
-  }
+      setFormOk(res.message);
+      setForm(EMPTY_FORM);
+      await load();
+    } catch (err) {
+      setFormError(err.message);
+    } finally {
+      setSaving(false);
+    }
+  };
 
   if (loading) {
     return (
@@ -70,7 +108,7 @@ export default function Owner() {
     );
   }
 
-  if (error) {
+  if (error || !data) {
     return (
       <div className="w">
         <div className="cd empty">
@@ -84,6 +122,7 @@ export default function Owner() {
   const stats = [
     [data.stats.listings, "Listings"],
     [data.stats.approved, "Approved"],
+    [data.stats.listings - data.stats.approved, "Not public yet"],
     [data.stats.requests, "Contact requests"],
   ];
 
@@ -98,6 +137,107 @@ export default function Owner() {
             <span className="mu">{label}</span>
           </div>
         ))}
+      </div>
+
+      <div className="cd sec">
+        <h3>Add a property</h3>
+        <p className="mu">
+          New listings are reviewed by an admin before students can see them.
+        </p>
+
+        <form className="role-form" onSubmit={submit}>
+          <label className="wide">
+            Title
+            <input
+              name="title"
+              value={form.title}
+              onChange={change}
+              minLength={3}
+              maxLength={200}
+              required
+            />
+          </label>
+
+          <label>
+            Type
+            <select name="property_type" value={form.property_type} onChange={change}>
+              <option value="Apartment">Apartment</option>
+              <option value="Room">Room</option>
+            </select>
+          </label>
+
+          <label>
+            Location
+            <select name="location_id" value={form.location_id} onChange={change} required>
+              <option value="">Choose…</option>
+              {locations.map((l) => (
+                <option key={l.location_id} value={l.location_id}>
+                  {[l.district, l.city].filter(Boolean).join(" — ") ||
+                    l.governorate}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label>
+            Monthly rent (EGP)
+            <input
+              type="number"
+              name="monthly_rent"
+              value={form.monthly_rent}
+              onChange={change}
+              min="1"
+              step="1"
+              required
+            />
+          </label>
+
+          <label>
+            Bedrooms
+            <input type="number" name="bedrooms" value={form.bedrooms}
+              onChange={change} min="0" max="20" required />
+          </label>
+
+          <label>
+            Bathrooms
+            <input type="number" name="bathrooms" value={form.bathrooms}
+              onChange={change} min="0" max="20" required />
+          </label>
+
+          <label>
+            Capacity (people)
+            <input type="number" name="capacity" value={form.capacity}
+              onChange={change} min="1" max="50" required />
+          </label>
+
+          <label className="wide">
+            Description
+            <textarea
+              name="description"
+              rows="3"
+              value={form.description}
+              onChange={change}
+              maxLength={2000}
+            />
+          </label>
+
+          <label className="check">
+            <input
+              type="checkbox"
+              name="is_furnished"
+              checked={form.is_furnished}
+              onChange={change}
+            />
+            Furnished
+          </label>
+
+          {formError && <p className="role-err wide">{formError}</p>}
+          {formOk && <p className="msg wide">{formOk}</p>}
+
+          <button className="b wide" type="submit" disabled={saving}>
+            {saving ? "Saving..." : "Submit for approval"}
+          </button>
+        </form>
       </div>
 
       <div className="cd sec tw">
@@ -119,7 +259,13 @@ export default function Owner() {
                   <td>{p.title}</td>
                   <td>{p.area}</td>
                   <td>{p.monthly_rent.toLocaleString("en")}</td>
-                  <td>{p.status}</td>
+                  <td>
+                    <span className={`pill pill-${String(p.status).toLowerCase()}`}>
+                      {p.status}
+                    </span>
+                    <br />
+                    <small className="mu">{STATUS_HINT[p.status] || ""}</small>
+                  </td>
                   <td>{p.request_count}</td>
                 </tr>
               ))}

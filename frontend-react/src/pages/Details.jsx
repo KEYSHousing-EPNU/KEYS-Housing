@@ -4,11 +4,15 @@ import { Link, useParams } from "react-router-dom";
 import AptCard from "../components/AptCard";
 import { useFav } from "../store";
 import { apiFetch } from "../api";
+import { useAuth } from "../auth";
 import NotFound from "./NotFound";
 
 export default function Details() {
   const { id } = useParams();
   const { fav, toggle } = useFav();
+  const { user } = useAuth();
+  const role = user?.role;
+  const isStudentView = !role || role === "Student";
 
   const [property, setProperty] = useState(null);
   const [properties, setProperties] = useState([]);
@@ -583,26 +587,36 @@ export default function Details() {
 
             <div className="dt-divider" />
 
-            <Link
-              className="b blk"
-              to="/contact"
-              state={{
-                propertyId: property.property_id,
-                propertyTitle: property.title,
-                ownerId: property.owner_id,
-              }}
-            >
-              Contact owner
-            </Link>
+            {isStudentView ? (
+              <>
+                <Link
+                  className="b blk"
+                  to="/contact"
+                  state={{
+                    propertyId: property.property_id,
+                    propertyTitle: property.title,
+                    ownerId: property.owner_id,
+                  }}
+                >
+                  Contact owner
+                </Link>
 
-            <button
-              className="dt-save"
-              onClick={() => toggle(property.property_id)}
-            >
-              {fav.has(property.property_id)
-                ? "♥ Saved to favorites"
-                : "♡ Save to favorites"}
-            </button>
+                <button
+                  className="dt-save"
+                  onClick={() => toggle(property.property_id)}
+                >
+                  {fav.has(property.property_id)
+                    ? "♥ Saved to favorites"
+                    : "♡ Save to favorites"}
+                </button>
+              </>
+            ) : (
+              <p className="mu">
+                {role === "Admin"
+                  ? "Viewing as admin. Approve or reject listings from the Admin panel."
+                  : "Only student accounts can contact owners."}
+              </p>
+            )}
           </div>
         </aside>
       </div>

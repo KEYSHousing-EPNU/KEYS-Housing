@@ -155,5 +155,17 @@ class SampleGraphTests(unittest.TestCase):
             create_graph(nodes("A"), [edge("A", "B", 1)])
 
 
+class ApartmentsAreNotStopsTests(unittest.TestCase):
+    def test_route_never_passes_through_another_apartment(self):
+        g = get_sample_graph()
+        apts = [i for i, n in g["nodes"].items() if n["type"] == "apartment"]
+        unis = [i for i, n in g["nodes"].items() if n["type"] == "university"]
+        for a in apts:
+            for u in unis:
+                for r in (bfs(g, a, u), ucs(g, a, u), ucs(g, a, u, weight_key="minutes")):
+                    if r["found"]:
+                        self.assertFalse(set(r["path"][1:-1]) & set(apts), (a, u, r["path"]))
+
+
 if __name__ == "__main__":
     unittest.main()

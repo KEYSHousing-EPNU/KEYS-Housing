@@ -50,6 +50,23 @@ To point at a different API, copy `.env.example` to `.env.local` and set `VITE_A
 
 ## Accounts and access
 
+| Role | Sees | Can do |
+|---|---|---|
+| Guest | Home, Explore, AI Assistant, details | browse, log in / sign up |
+| **Student** | + Favorites, My requests | contact owners, see own requests |
+| **Owner** | My dashboard | add listings (start as *Pending*), see requests on own listings |
+| **Admin** | Admin panel | approve / reject listings, enable / disable users, view all requests |
+
+Admins cannot sign up from the website. Create one on the server:
+
+```bash
+cd backend
+python create_admin.py --email admin@keys.com --name "KEYS Admin"
+# if SQL Server rejects the role: add --fix-constraint
+```
+Every role is checked again on the server for each request (`app/security.py: require_role`).
+
+
 - Register as **Student** or **Owner**, then log in. The login token is kept in the browser.
 - Only **students** can send contact requests to owners (the server uses the
   logged-in account, so a student id can't be forged).
