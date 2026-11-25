@@ -14,6 +14,10 @@ const SELECTOR = [
   ".dt-side-card",
   ".role-form",
   ".w .tw",
+  ".home-steps li",
+  ".home-owner",
+  ".section-head",
+  ".site-footer .fc > *",
 ].join(",");
 
 export default function useScrollReveal() {

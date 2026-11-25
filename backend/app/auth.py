@@ -130,8 +130,19 @@ def register(data: RegisterRequest):
 
         logger.exception("Registration rejected by the database")
 
+        text = str(error)
+
+        # A UNIQUE column that allows NULL accepts only ONE empty value, so the
+        # second account without a phone number is rejected as "duplicate (NULL)".
+        # See database/fix_users_unique_nulls.sql for the permanent fix.
+        if "(<NULL>)" in text:
+            raise HTTPException(
+                status_code=400,
+                detail="Please enter your phone number to create the account."
+            )
+
         # 2627 / 2601 = duplicate value in a UNIQUE column
-        if "2627" in str(error) or "2601" in str(error):
+        if "2627" in text or "2601" in text:
             raise HTTPException(
                 status_code=409,
                 detail="This email or phone number is already registered"

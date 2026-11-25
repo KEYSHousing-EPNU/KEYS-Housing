@@ -1111,10 +1111,6 @@ export default function AI() {
 
         <section className="ai-hero">
           <div className="ai-hero-content">
-            <span className="ai-eyebrow">
-              <span />
-              INTELLIGENT HOUSING MATCHING
-            </span>
 
             <h1>
               Find Your Perfect

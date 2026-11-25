@@ -1,90 +1,49 @@
-
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import AptCard from "./AptCard";
-import { apiFetch, primaryImage } from "../api";
+import { apiFetch } from "../api";
+import { toCard } from "../utils";
 
+// The latest approved listings, shown on the home page.
 export default function Featured() {
   const [apartments, setApartments] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(false);
+  const [state, setState] = useState("loading"); // loading | ready | error
 
   useEffect(() => {
-    const fetchApartments = async () => {
-      try {
-        const data = await apiFetch("/api/properties");
+    let active = true;
 
-        const mappedData = data
-          .filter((p) => p.status === "Approved")
-          .map((p) => ({
-            id: p.property_id,
-            name: p.title,
-            area:
-              p.location?.district ||
-              p.location?.city ||
-              "Unknown",
-            beds: p.bedrooms,
-            price: Number(p.monthly_rent),
-            match: null,
-            type: p.property_type,
-            bathrooms: p.bathrooms,
-            furnished: p.is_furnished,
-            image: primaryImage(p.images),
-          }));
+    apiFetch("/api/properties")
+      .then((data) => {
+        if (!active) return;
+        setApartments(data.filter((p) => p.status === "Approved").slice(0, 3).map(toCard));
+        setState("ready");
+      })
+      .catch(() => active && setState("error"));
 
-        setApartments(mappedData.slice(0, 3));
-      } catch {
-        setError(true);
-      } finally {
-        setLoading(false);
-      }
+    return () => {
+      active = false;
     };
-
-    fetchApartments();
   }, []);
 
   return (
-    <div className="w">
-      <div className="g3">
-
-        <div className="cd">
-          <div className="st">{apartments.length}</div>
-          <span className="mu">Housing Options</span>
-          <small className="mu">Featured listings</small>
-        </div>
-
-        <div className="cd">
-          <div className="st">KEYS</div>
-          <span className="mu">Student Living</span>
-          <small className="mu">One housing platform</small>
-        </div>
-
-        <div className="cd">
-          <div className="st">AI</div>
-          <span className="mu">Smart Matching</span>
-          <small className="mu">Personalized suggestions</small>
-        </div>
-
+    <section className="wrap featured">
+      <div className="section-head">
+        <h2>Available now</h2>
+        <Link to="/explore">See all listings</Link>
       </div>
 
-      <div className="sec">
-        <h2>Featured apartments</h2>
-
-        {loading ? (
-          <p className="mu">Loading apartments...</p>
-        ) : error ? (
-          <p className="mu">Unable to load apartments.</p>
-        ) : apartments.length > 0 ? (
-          <div className="g3">
-            {apartments.map((a) => (
-              <AptCard key={a.id} a={a} />
-            ))}
-          </div>
-        ) : (
-          <p className="mu">
-            No approved apartments available yet.
-          </p>
-        )}
-      </div>
-    </div>
+      {state === "loading" && <p className="mu" role="status">Loading listings...</p>}
+      {state === "error" && <p className="mu">We could not load the listings. Please try again later.</p>}
+      {state === "ready" && apartments.length === 0 && (
+        <p className="mu">No listings yet. Check back soon.</p>
+      )}
+      {state === "ready" && apartments.length > 0 && (
+        <div className="apt-grid">
+          {apartments.map((a, i) => (
+            <AptCard key={a.id} a={a} index={i} />
+          ))}
+        </div>
+      )}
+    </section>
   );
 }

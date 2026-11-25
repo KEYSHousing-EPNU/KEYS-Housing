@@ -11,7 +11,7 @@ Negative or non-numeric weights are rejected, because UCS is only correct for
 non-negative weights. Zero weights are allowed.
 
 Usage:
-    r = ucs(graph, "apt-0", "uni-cairo")
+    r = ucs(graph, "area-qantara", "uni-epnu")
     # {"algorithm": "UCS", "found": True, "path": [...], "cost": 5, "steps": 3,
     #  "nodes_expanded": n, "visited": [...], "error": None}
 """

@@ -1,3 +1,4 @@
+import { Settle } from "@lucasmarkes/hairline/react";
 import { Link } from "react-router-dom";
 
 const values = [
@@ -25,7 +26,6 @@ export default function About() {
   return (
     <main className="about-page">
       <section className="about-hero">
-        <span className="about-eyebrow">ABOUT KEYS HOUSING</span>
 
         <h1>
           More than finding a place.
@@ -43,14 +43,13 @@ export default function About() {
             Explore Smart Matching <span>→</span>
           </Link>
 
-          <Link to="/how-it-works" className="about-secondary-btn">
+          <Link to="/how" className="about-secondary-btn">
             How It Works
           </Link>
         </div>
 
         <div className="about-visual">
           <div className="about-visual-content">
-            <span className="about-visual-label">OUR PURPOSE</span>
             <h2>
               Making student housing
               <br />
@@ -69,7 +68,6 @@ export default function About() {
 
       <section className="about-mission">
         <div className="about-section-heading">
-          <span className="about-eyebrow">WHY WE EXIST</span>
           <h2>Housing search should be easier.</h2>
         </div>
 
@@ -81,9 +79,25 @@ export default function About() {
         </p>
       </section>
 
+      <section className="about-mission">
+        <div className="about-section-heading">
+          <h2>Built for East Port Said National University</h2>
+        </div>
+
+        <p>
+          KEYS Housing serves the students of East Port Said National
+          University. We list housing in Port Said (Al-Sharq and Al-Arab
+          districts) and in Romana, Balouza, Al-Shohada and Qantara, so you can
+          compare rent, capacity and distance from the university in one place.
+        </p>
+
+        <div className="hl-fig fig200 about-fig">
+          <Settle label="Areas connecting into one network" />
+        </div>
+      </section>
+
       <section className="about-values">
         <div className="about-section-heading">
-          <span className="about-eyebrow">WHAT GUIDES US</span>
           <h2>Our core values</h2>
           <p>Three principles behind the KEYS Housing experience.</p>
         </div>
@@ -105,7 +119,6 @@ export default function About() {
 
       <section className="about-cta">
         <div>
-          <span className="about-eyebrow">YOUR NEXT STEP</span>
           <h2>Find a place that fits your needs.</h2>
           <p>
             Explore housing options and discover which properties match

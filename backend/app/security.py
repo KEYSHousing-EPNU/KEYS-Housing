@@ -8,6 +8,8 @@ from jose import jwt, JWTError  # type: ignore
 from fastapi import HTTPException, Depends  # type: ignore
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials  # type: ignore
 
+from app.database import get_connection
+
 logger = logging.getLogger("keys.security")
 
 # bcrypt only looks at the first 72 BYTES of a password.
@@ -127,11 +129,40 @@ def get_current_user(
             headers={"WWW-Authenticate": "Bearer"}
         )
 
+    # A valid token is not enough: the account must still exist and be active
+    # (so an admin disabling someone takes effect at once, not after the token
+    # expires) and the role is the one stored in the database.
+    conn = None
+    try:
+        conn = get_connection()
+        cursor = conn.cursor()
+        cursor.execute(
+            "SELECT Role, IsActive FROM Users WHERE UserID = ?", (user_id,)
+        )
+        row = cursor.fetchone()
+    except Exception as error:
+        logger.error("Could not check the account: %s", error, exc_info=error)
+        raise HTTPException(
+            status_code=503,
+            detail="The service is temporarily unavailable. Please try again."
+        )
+    finally:
+        if conn is not None:
+            conn.close()
+
+    db_role = str(row.Role).strip() if row else None
+
+    if not row or not row.IsActive or db_role not in VALID_ROLES:
+        raise HTTPException(
+            status_code=401,
+            detail="Account not found or inactive",
+            headers={"WWW-Authenticate": "Bearer"}
+        )
+
     return {
         "user_id": user_id,
-        "role": role
+        "role": db_role
     }
-
 
 
 def require_role(*allowed_roles: str):

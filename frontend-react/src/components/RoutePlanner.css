@@ -1,0 +1,23 @@
+.rp { display: block; }
+.rp h3 { margin: 0 0 6px; color: var(--heading); font-size: 14px; }
+.rp-sub { margin: 0 0 16px; color: var(--muted); font-size: 11px; }
+.rp-form { display: grid; grid-template-columns: repeat(3, 1fr) auto; gap: 10px; align-items: end; }
+.rp-form label { display: grid; gap: 5px; color: var(--muted); font-size: 10px; }
+.rp-form select { height: 42px; padding: 0 10px; border: 1px solid var(--border);
+  border-radius: 9px; background: var(--surface-2); color: var(--text); font: inherit; font-size: 12px; }
+.rp-form button { height: 42px; padding: 0 18px; border: 0; border-radius: 9px;
+  background: var(--blue-strong); color: #fff; font-weight: 800; font-size: 12px; cursor: pointer; }
+.rp-form button:disabled { opacity: .5; cursor: not-allowed; }
+.rp-path { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 16px 0 10px; font-size: 12px; color: var(--heading); font-weight: 700; }
+.rp-path i { color: var(--muted); font-style: normal; }
+.rp-kpis { display: flex; gap: 22px; margin-bottom: 10px; color: var(--muted); font-size: 11px; }
+.rp-kpis b { display: block; color: var(--blue); font-size: 17px; }
+.rp-leg { display: flex; justify-content: space-between; gap: 10px; padding: 8px 0;
+  border-top: 1px solid var(--border); font-size: 11px; color: var(--text); }
+.rp-note { margin: 12px 0 0; color: var(--muted); font-size: 10px; }
+.rp-error { margin: 12px 0 0; color: #c0392b; font-size: 11px; }
+@media (max-width: 700px) { .rp-form { grid-template-columns: 1fr; } }
+.rp-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 14px; }
+.rp-head .rp-sub { margin: 0; }
+.rp-fig { flex: none; width: 130px; }
+@media (max-width: 700px) { .rp-fig { display: none; } }

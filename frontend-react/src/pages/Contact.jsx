@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
+import { Plug } from "@lucasmarkes/hairline/react";
 import { apiFetch } from "../api";
 import { useAuth } from "../auth";
 
@@ -63,6 +64,10 @@ export default function Contact() {
         className="cd"
         style={{ maxWidth: "650px", margin: "0 auto", padding: "2rem" }}
       >
+        <div className="hl-fig on-card fig140">
+          <Plug label="A plug and a socket" />
+        </div>
+
         <h2>Contact Property Owner</h2>
 
         <p className="mu" style={{ margin: "0.7rem 0 1.5rem" }}>

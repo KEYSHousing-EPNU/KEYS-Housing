@@ -17,7 +17,7 @@ from app.portal import router as portal_router
 from app.uploads import UPLOAD_ROOT, ensure_upload_dirs, router as uploads_router
 from app.algorithms import get_sample_graph
 from app.database import get_connection
-from app.routing import find_route, list_locations
+from app.routing import commute_summary, find_route, list_locations
 from app.security import get_current_user
 
 logger = logging.getLogger("keys.api")
@@ -933,8 +933,8 @@ def get_ai_recommendations(data: AIRecommendationRequest):
                 "district": {"مركز رمانة"}
             },
             "القنطرة": {
-                "city": {"القنطرة"},
-                "district": {"القنطرة"}
+                "city": {"القنطرة", "القنطرة شرق"},
+                "district": {"القنطرة", "القنطرة شرق"}
             },
             "بالوظة": {
                 "city": {"بالوظة"},
@@ -1374,9 +1374,23 @@ def owner_dashboard(
 ROUTE_GRAPH = get_sample_graph()
 
 
+def _route_node(node_id):
+    n = ROUTE_GRAPH["nodes"][node_id]
+    return {"id": n["id"], "name": n["name"], "ar": n["ar"]}
+
+
 @app.get("/api/routes/locations")
 def route_locations():
     return list_locations(ROUTE_GRAPH)
+
+
+@app.get("/api/routes/commute")
+def route_commute(to: str = Query("uni-epnu", max_length=50)):
+    """Fare and travel time from every area to the university."""
+    if to not in ROUTE_GRAPH["nodes"]:
+        raise HTTPException(status_code=400, detail="Unknown destination")
+    return {"to": _route_node(to), "areas": commute_summary(ROUTE_GRAPH, to),
+            "notice": ROUTE_GRAPH["notice"]}
 
 
 @app.get("/api/routes")

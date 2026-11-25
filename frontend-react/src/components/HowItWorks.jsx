@@ -583,10 +583,6 @@ export default function HowItWorks() {
 
         <section className="how-hero">
           <div className="how-hero-content">
-            <span className="how-eyebrow">
-              <span />
-              SIMPLE. SMART. STUDENT-FOCUSED.
-            </span>
 
             <h1>
               Your Journey to
@@ -618,8 +614,6 @@ export default function HowItWorks() {
                 Four simple steps to help you find your next student home.
               </p>
             </div>
-
-            <span className="how-step-count">01 — 04 / YOUR JOURNEY</span>
           </div>
 
           <div className="how-grid">

@@ -1,73 +1,97 @@
-
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Lockers } from "@lucasmarkes/hairline/react";
+import CommuteLine from "../components/CommuteLine";
 import Featured from "../components/Featured";
-import HowItWorks from "../components/HowItWorks";
+
+const STEPS = [
+  ["Browse", "Filter listings by area, rent and bedrooms."],
+  ["Check the trip", "See the fare and time to campus before you commit."],
+  ["Message the owner", "Send your request from the listing page."],
+];
 
 export default function Home() {
   const [search, setSearch] = useState("");
   const navigate = useNavigate();
 
-  const exploreLink = search.trim()
-    ? `/explore?search=${encodeURIComponent(search.trim())}`
-    : "/explore";
+  const go = (e) => {
+    e.preventDefault();
+    const q = search.trim();
+    navigate(q ? `/explore?search=${encodeURIComponent(q)}` : "/explore");
+  };
 
   return (
     <>
-      <div className="hero">
-        <div className="hi">
-          <div className="hero-content">
-            <span className="eyebrow hero-reveal delay-1">
-              Student housing marketplace
-            </span>
+      <section className="home-hero">
+        <div className="hero-bg" aria-hidden="true" />
+        <div className="wrap">
+          <div className="hero-grid">
+            <div className="hero-copy">
+              <h1 className="hero-reveal d1">Live close to campus.</h1>
+              <p className="lead hero-reveal d2">
+                Rooms and flats around East Port Said National University, with the
+                real fare and travel time from every area.
+              </p>
 
-            <h1 className="hero-reveal delay-2">
-              Find the Right Place. Make the Right Choice.
-            </h1>
+              <form className="home-search hero-reveal d3" onSubmit={go} role="search">
+                <input
+                  type="search"
+                  aria-label="Search by area or name"
+                  placeholder="Search by area or name"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                />
+                <button className="b b-gold" type="submit">
+                  Search
+                </button>
+              </form>
 
-            <div className="gd hero-reveal delay-3"></div>
-
-            <p className="hero-reveal delay-3">
-              Verified apartments, smart matching and clear costs — all in one place.
-            </p>
-
-            <div className="sb hero-reveal delay-4">
-              <input
-                type="text"
-                placeholder="University or area..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") {
-                    navigate(exploreLink);
-                  }
-                }}
-              />
-
-              <Link className="b" to={exploreLink}>
-                Search
-              </Link>
+              <ul className="hero-facts hero-reveal d4">
+                <li>Every listing is reviewed by an admin</li>
+                <li>Fare and travel time on every listing</li>
+              </ul>
             </div>
 
-            <div className="tr hero-reveal delay-5">
-              <span>✔ Verified owners</span>
-              <span>✔ No hidden fees</span>
-              <span>✔ Smart scoring</span>
+            <div className="hero-art hero-reveal d2" aria-hidden="true">
+              <div className="hero-glow" />
+              <div className="hl-fig hero-float">
+                <Lockers label="Apartment lockers" />
+              </div>
             </div>
           </div>
 
-          <div className="hl-fig hero-visual">
-            <div className="visual-glow"></div>
-            <div className="locker-animation">
-              <Lockers label="Apartment lockers" />
-            </div>
-          </div>
+          <CommuteLine />
         </div>
-      </div>
+      </section>
 
       <Featured />
-      <HowItWorks />
+
+      <section className="wrap home-steps">
+        <h2>How it works</h2>
+        <ol>
+          {STEPS.map(([title, text]) => (
+            <li key={title}>
+              <h3>{title}</h3>
+              <p>{text}</p>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      <section className="wrap">
+        <div className="home-owner">
+          <div>
+            <h2>Own a property near campus?</h2>
+            <p>List it on KEYS Housing. We review every listing before students see it.</p>
+            <Link className="b b-light" to="/register">
+              Create an owner account
+            </Link>
+          </div>
+          <div className="hl-fig owner-fig hero-float" aria-hidden="true">
+            <Lockers label="A bank of lockers" />
+          </div>
+        </div>
+      </section>
     </>
   );
 }

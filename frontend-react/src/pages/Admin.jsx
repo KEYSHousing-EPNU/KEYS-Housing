@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { formatDate } from "../utils";
+import { Drawer } from "@lucasmarkes/hairline/react";
 import { apiFetch } from "../api";
+import EmptyState from "../components/EmptyState";
 import { useAuth } from "../auth";
-
-const formatDate = (value) =>
-  value ? new Date(value).toLocaleDateString("en-GB") : "—";
 
 const TABS = [
   ["properties", "Properties"],
@@ -28,29 +28,40 @@ export default function Admin() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(null); // id of the row being changed
 
-  const loadAll = useCallback(async () => {
-    try {
-      const [o, p, u, r] = await Promise.all([
-        apiFetch("/api/admin/overview", { auth: true }),
-        apiFetch("/api/admin/properties", { auth: true }),
-        apiFetch("/api/admin/users", { auth: true }),
-        apiFetch("/api/admin/contact-requests", { auth: true }),
-      ]);
-      setOverview(o);
-      setProperties(p);
-      setUsers(u);
-      setRequests(r);
-      setError("");
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  // Call loadAll() to refresh every table after a change.
+  const [reloadKey, setReloadKey] = useState(0);
+  const loadAll = () => setReloadKey((key) => key + 1);
 
   useEffect(() => {
-    loadAll();
-  }, [loadAll]);
+    let active = true;
+
+    async function fetchAll() {
+      try {
+        const [o, p, u, r] = await Promise.all([
+          apiFetch("/api/admin/overview", { auth: true }),
+          apiFetch("/api/admin/properties", { auth: true }),
+          apiFetch("/api/admin/users", { auth: true }),
+          apiFetch("/api/admin/contact-requests", { auth: true }),
+        ]);
+        if (!active) return;
+        setOverview(o);
+        setProperties(p);
+        setUsers(u);
+        setRequests(r);
+        setError("");
+      } catch (err) {
+        if (active) setError(err.message);
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+
+    fetchAll();
+
+    return () => {
+      active = false;
+    };
+  }, [reloadKey]);
 
   const setStatus = async (id, status) => {
     setBusy(`p${id}`);
@@ -60,7 +71,7 @@ export default function Admin() {
         auth: true,
         body: { status },
       });
-      await loadAll();
+      loadAll();
     } catch (err) {
       setError(err.message);
     } finally {
@@ -76,7 +87,7 @@ export default function Admin() {
         auth: true,
         body: { is_active },
       });
-      await loadAll();
+      loadAll();
     } catch (err) {
       setError(err.message);
     } finally {
@@ -307,7 +318,10 @@ export default function Admin() {
               </tbody>
             </table>
           ) : (
-            <p className="mu">No contact requests yet.</p>
+            <EmptyState
+              figure={<Drawer label="An empty drawer" />}
+              title="No contact requests yet"
+            />
           )}
         </div>
       )}

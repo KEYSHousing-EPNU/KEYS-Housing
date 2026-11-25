@@ -4,7 +4,7 @@ Finds the path with the FEWEST EDGES (fewest transitions) between two nodes.
 Edge weights are ignored.
 
 Usage:
-    result = bfs(graph, "apt-0", "uni-cairo")
+    result = bfs(graph, "area-qantara", "uni-epnu")
     # {"algorithm": "BFS", "found": True, "path": [...], "steps": 1,
     #  "nodes_expanded": 2, "visited": [...], "error": None}
 """

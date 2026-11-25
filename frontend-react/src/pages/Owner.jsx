@@ -1,11 +1,11 @@
-import { Fragment, useCallback, useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
+import { formatDate } from "../utils";
 import { apiFetch, imageUrl } from "../api";
+import { Cabinet, Drawer } from "@lucasmarkes/hairline/react";
+import EmptyState from "../components/EmptyState";
 import PhotoPicker from "../components/PhotoPicker";
 import PropertyPhotos from "../components/PropertyPhotos";
 import { uploadPhotos } from "../photoUpload";
-
-const formatDate = (value) =>
-  value ? new Date(value).toLocaleDateString("en-GB") : "—";
 
 const EMPTY_FORM = {
   title: "",
@@ -40,25 +40,36 @@ export default function Owner() {
   const [progress, setProgress] = useState("");
   const [openPhotos, setOpenPhotos] = useState(null);
 
-  const load = useCallback(async () => {
-    try {
-      const [dashboard, locs] = await Promise.all([
-        apiFetch("/api/owner/dashboard", { auth: true }),
-        apiFetch("/api/locations"),
-      ]);
-      setData(dashboard);
-      setLocations(Array.isArray(locs) ? locs : []);
-      setError("");
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  // Call load() to refresh the dashboard (after adding a property or photos).
+  const [reloadKey, setReloadKey] = useState(0);
+  const load = () => setReloadKey((key) => key + 1);
 
   useEffect(() => {
-    load();
-  }, [load]);
+    let active = true;
+
+    async function fetchAll() {
+      try {
+        const [dashboard, locs] = await Promise.all([
+          apiFetch("/api/owner/dashboard", { auth: true }),
+          apiFetch("/api/locations"),
+        ]);
+        if (!active) return;
+        setData(dashboard);
+        setLocations(Array.isArray(locs) ? locs : []);
+        setError("");
+      } catch (err) {
+        if (active) setError(err.message);
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+
+    fetchAll();
+
+    return () => {
+      active = false;
+    };
+  }, [reloadKey]);
 
   const change = (e) => {
     const { name, value, type, checked } = e.target;
@@ -112,7 +123,7 @@ export default function Owner() {
       setFormOk(note);
       setForm(EMPTY_FORM);
       setPhotos([]);
-      await load();
+      load();
     } catch (err) {
       setFormError(err.message);
     } finally {
@@ -332,7 +343,11 @@ export default function Owner() {
             </tbody>
           </table>
         ) : (
-          <p className="mu">You have no properties yet.</p>
+          <EmptyState
+            figure={<Cabinet label="A cabinet of blades" />}
+            title="No properties yet"
+            text="Add your first property above. It appears here once you submit it."
+          />
         )}
       </div>
 
@@ -366,7 +381,11 @@ export default function Owner() {
             </tbody>
           </table>
         ) : (
-          <p className="mu">No contact requests yet.</p>
+          <EmptyState
+            figure={<Drawer label="An empty drawer" />}
+            title="No contact requests yet"
+            text="Students' messages about your properties will show up here."
+          />
         )}
       </div>
     </div>

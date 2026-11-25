@@ -1,9 +1,10 @@
-
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Sieve } from "@lucasmarkes/hairline/react";
 import AptCard from "../components/AptCard";
-import { apiFetch, primaryImage } from "../api";
+import { toCard } from "../utils";
+import { apiFetch } from "../api";
+import useCommute from "../useCommute";
 
 export default function Explore() {
   const [searchParams] = useSearchParams();
@@ -22,8 +23,7 @@ export default function Explore() {
 
   // Bumping this number re-runs the loading effect ("Try again" button)
   const [reloadKey, setReloadKey] = useState(0);
-
-  const fetchApartments = () => {
+  const retry = () => {
     setLoading(true);
     setError("");
     setReloadKey((key) => key + 1);
@@ -32,54 +32,24 @@ export default function Explore() {
   useEffect(() => {
     let active = true;
 
-    async function load() {
-      try {
-        const data = await apiFetch("/api/properties");
-
-        if (!Array.isArray(data)) {
-          throw new Error("Unexpected response from the server.");
-        }
-
-        const mappedData = data.map((p) => ({
-          id: p.property_id,
-          name: p.title || "Untitled",
-          area:
-            p.location?.district ||
-            p.location?.city ||
-            "Unknown",
-          beds: p.bedrooms,
-          price: Number(p.monthly_rent),
-          match: null,
-          type: p.property_type,
-          bathrooms: p.bathrooms,
-          furnished: p.is_furnished,
-          image: primaryImage(p.images),
-        }));
-
-        if (active) setApartments(mappedData);
-      } catch (err) {
-        if (active) {
-          setError(
-            err.message ||
-              "Unable to connect to the server. Please try again."
-          );
-        }
-      } finally {
-        if (active) setLoading(false);
-      }
-    }
-
-    load();
+    apiFetch("/api/properties")
+      .then((data) => {
+        if (!Array.isArray(data)) throw new Error("Unexpected response from the server.");
+        if (active) setApartments(data.map(toCard));
+      })
+      .catch((err) => {
+        if (active) setError(err.message || "Unable to connect to the server. Please try again.");
+      })
+      .finally(() => active && setLoading(false));
 
     return () => {
       active = false;
     };
   }, [reloadKey]);
 
-  const areas = useMemo(
-    () => [...new Set(apartments.map((a) => a.area))],
-    [apartments]
-  );
+  const tripInfo = useCommute(area);
+
+  const areas = useMemo(() => [...new Set(apartments.map((a) => a.area))], [apartments]);
 
   // Highest rent in the data, rounded up to the slider step (min 1,000)
   const priceCeiling = useMemo(() => {
@@ -92,17 +62,13 @@ export default function Explore() {
   const results = useMemo(() => {
     const keyword = search.trim().toLowerCase();
 
-    const filtered = apartments.filter((a) => {
-      const matchesSearch =
-        !keyword ||
-        a.name.toLowerCase().includes(keyword) ||
-        a.area.toLowerCase().includes(keyword);
-
-      const matchesArea = !area || a.area === area;
-      const matchesBeds = !beds || a.beds === Number(beds);
-
-      return matchesSearch && matchesArea && matchesBeds && a.price <= maxPrice;
-    });
+    const filtered = apartments.filter(
+      (a) =>
+        (!keyword || a.name.toLowerCase().includes(keyword) || a.area.toLowerCase().includes(keyword)) &&
+        (!area || a.area === area) &&
+        (!beds || a.beds === Number(beds)) &&
+        a.price <= maxPrice
+    );
 
     return [...filtered].sort((a, b) => {
       if (sort === "price-low") return a.price - b.price;
@@ -120,227 +86,131 @@ export default function Explore() {
     setSort("default");
   };
 
-  const hasFilters =
-    search.trim() !== "" ||
-    area !== "" ||
-    max !== null ||
-    beds !== "" ||
-    sort !== "default";
+  const hasFilters = search.trim() !== "" || area !== "" || max !== null || beds !== "" || sort !== "default";
 
   return (
-    <main className="explore-page">
-      <section className="explore-hero">
-        <div className="explore-hero-content">
-          <span className="explore-eyebrow">
-            <span className="eyebrow-dot" />
-            FIND YOUR STUDENT HOME
-          </span>
+    <div className="explore-page">
+    <main className="wrap explore">
+      <header className="page-head hero-reveal d1">
+        <h1>Explore apartments</h1>
+        <p className="mu">
+          {loading
+            ? "Loading listings..."
+            : `${apartments.length} listings in ${areas.length} ${areas.length === 1 ? "area" : "areas"} near East Port Said National University.`}
+        </p>
+      </header>
 
-          <h1>
-            Find a place
-            <br />
-            <span>that feels like home.</span>
-          </h1>
-
-          <p>
-            Explore student-friendly homes, compare prices, and find
-            the right place for your university life.
-          </p>
-
-          <div className="explore-stats">
-            <div>
-              <strong>{apartments.length}</strong>
-              <span>Available listings</span>
-            </div>
-            <div className="explore-stat-divider" />
-            <div>
-              <strong>{areas.length}</strong>
-              <span>Areas to explore</span>
-            </div>
-          </div>
-        </div>
-
-        <div className="explore-hero-decoration">
-          <div className="explore-orbit orbit-one" />
-          <div className="explore-orbit orbit-two" />
-          <div className="explore-house-icon">
-            <span>⌂</span>
-            <small>YOUR NEXT HOME</small>
-          </div>
-          <span className="floating-dot dot-one" />
-          <span className="floating-dot dot-two" />
-          <span className="floating-dot dot-three" />
-        </div>
-      </section>
-
-      <section className="explore-content">
-        <div className="explore-heading">
-          <div>
-            <span className="section-kicker">DISCOVER YOUR OPTIONS</span>
-            <h2>Explore apartments</h2>
-            <p>Find the right home based on your needs and budget.</p>
-          </div>
-          <span className="explore-total">
-            {loading ? "..." : `${results.length} results`}
-          </span>
-        </div>
-
-        <div className="explore-search">
-          <span className="search-symbol">⌕</span>
+      <div className="filters">
+        <label className="f-search">
+          <span>Search</span>
           <input
-            type="text"
-            placeholder="Search by apartment name or area..."
+            type="search"
+            placeholder="Apartment name or area"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
-          {search && (
-            <button
-              type="button"
-              className="clear-search"
-              onClick={() => setSearch("")}
-              aria-label="Clear search"
-            >
-              ×
-            </button>
-          )}
+        </label>
+
+        <label>
+          <span>Area</span>
+          <select value={area} onChange={(e) => setArea(e.target.value)}>
+            <option value="">All areas</option>
+            {areas.map((a) => (
+              <option key={a} value={a}>
+                {a}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <label>
+          <span>Bedrooms</span>
+          <select value={beds} onChange={(e) => setBeds(e.target.value)}>
+            <option value="">Any</option>
+            <option value="1">1</option>
+            <option value="2">2</option>
+            <option value="3">3</option>
+            <option value="4">4</option>
+          </select>
+        </label>
+
+        <label>
+          <span>Sort by</span>
+          <select value={sort} onChange={(e) => setSort(e.target.value)}>
+            <option value="default">Oldest first</option>
+            <option value="price-low">Price, low to high</option>
+            <option value="price-high">Price, high to low</option>
+            <option value="name">Name, A to Z</option>
+          </select>
+        </label>
+
+        <label className="f-price">
+          <span>
+            Up to <strong>{maxPrice.toLocaleString("en")} EGP</strong>
+          </span>
+          <input
+            type="range"
+            min="1000"
+            max={priceCeiling}
+            step="100"
+            value={maxPrice}
+            onChange={(e) => setMax(Number(e.target.value))}
+          />
+        </label>
+      </div>
+
+      {tripInfo && (
+        <p className="trip-hint">
+          To East Port Said National University from here: about <strong>{tripInfo.cost} EGP</strong> and{" "}
+          <strong>{tripInfo.minutes} min</strong>.
+        </p>
+      )}
+
+      {loading ? (
+        <div className="apt-grid" aria-hidden="true">
+          {[1, 2, 3].map((n) => (
+            <div className="apt-skeleton" key={n} />
+          ))}
         </div>
-
-        <div className="explore-filter-panel">
-          <div className="filter-panel-heading">
-            <div>
-              <span className="filter-icon">☷</span>
-              <strong>Filters</strong>
-            </div>
-
+      ) : error ? (
+        <div className="state">
+          <h2>We could not load the listings</h2>
+          <p className="mu">{error}</p>
+          <button className="b" type="button" onClick={retry}>
+            Try again
+          </button>
+        </div>
+      ) : results.length > 0 ? (
+        <>
+          <div className="results-bar">
+            <span>
+              {results.length} of {apartments.length} listings
+            </span>
             {hasFilters && (
-              <button className="reset-filters" onClick={reset}>
-                Reset all
+              <button type="button" className="link-btn" onClick={reset}>
+                Clear filters
               </button>
             )}
           </div>
-
-          <div className="explore-filters">
-            <label>
-              <span>Location</span>
-              <select
-                value={area}
-                onChange={(e) => setArea(e.target.value)}
-              >
-                <option value="">All areas</option>
-                {areas.map((a) => (
-                  <option key={a} value={a}>{a}</option>
-                ))}
-              </select>
-            </label>
-
-            <label>
-              <span>Bedrooms</span>
-              <select
-                value={beds}
-                onChange={(e) => setBeds(e.target.value)}
-              >
-                <option value="">Any number</option>
-                <option value="1">1 bedroom</option>
-                <option value="2">2 bedrooms</option>
-                <option value="3">3 bedrooms</option>
-                <option value="4">4 bedrooms</option>
-              </select>
-            </label>
-
-            <label className="price-filter">
-              <span>
-                Maximum price
-                <strong>{maxPrice.toLocaleString("en")} EGP</strong>
-              </span>
-              <input
-                type="range"
-                min="1000"
-                max={priceCeiling}
-                step="100"
-                value={maxPrice}
-                onChange={(e) => setMax(Number(e.target.value))}
-              />
-              <small>
-                1,000 EGP{" "}
-                <span>{priceCeiling.toLocaleString("en")} EGP</span>
-              </small>
-            </label>
-
-            <label>
-              <span>Sort by</span>
-              <select
-                value={sort}
-                onChange={(e) => setSort(e.target.value)}
-              >
-                <option value="default">Default order</option>
-                <option value="price-low">Price: Low to High</option>
-                <option value="price-high">Price: High to Low</option>
-                <option value="name">Name: A to Z</option>
-              </select>
-            </label>
-          </div>
-        </div>
-
-        {loading ? (
-          <div className="explore-grid">
-            {[1, 2, 3, 4, 5, 6].map((item) => (
-              <div className="property-skeleton" key={item}>
-                <div className="skeleton-image" />
-                <div className="skeleton-content">
-                  <div className="skeleton-line skeleton-title" />
-                  <div className="skeleton-line skeleton-short" />
-                  <div className="skeleton-line skeleton-price" />
-                </div>
-              </div>
+          <div className="apt-grid">
+            {results.map((a, i) => (
+              <AptCard key={a.id} a={a} index={i} />
             ))}
           </div>
-        ) : error ? (
-          <div className="explore-empty">
-            <div className="empty-symbol">!</div>
-            <h3>Something went wrong</h3>
-            <p>{error}</p>
-            <button className="explore-primary-btn" onClick={fetchApartments}>
-              Try again
-            </button>
+        </>
+      ) : (
+        <div className="state">
+          <div className="hl-fig fig200">
+            <Sieve label="An empty sieve" />
           </div>
-        ) : results.length > 0 ? (
-          <>
-            <div className="results-caption">
-              <span>
-                Showing <strong>{results.length}</strong> of{" "}
-                <strong>{apartments.length}</strong> properties
-              </span>
-              {hasFilters && (
-                <button onClick={reset}>Clear filters ×</button>
-              )}
-            </div>
-
-            <div className="explore-grid">
-              {results.map((apartment, index) => (
-                <AptCard
-                  key={apartment.id}
-                  a={apartment}
-                  index={index}
-                />
-              ))}
-            </div>
-          </>
-        ) : (
-          <div className="explore-empty">
-            <div className="empty-illustration">
-              <Sieve label="An empty sieve" />
-            </div>
-            <h3>No apartments found</h3>
-            <p>
-              We couldn't find any properties matching your search.
-              Try changing your filters.
-            </p>
-            <button className="explore-primary-btn" onClick={reset}>
-              Reset filters
-            </button>
-          </div>
-        )}
-      </section>
+          <h2>No listings match</h2>
+          <p className="mu">Try a different area or a higher rent limit.</p>
+          <button className="b" type="button" onClick={reset}>
+            Clear filters
+          </button>
+        </div>
+      )}
     </main>
+    </div>
   );
 }

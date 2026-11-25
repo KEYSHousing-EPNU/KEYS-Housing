@@ -15,9 +15,9 @@ def _node(graph, node_id):
 
 
 def list_locations(graph):
-    """Apartments and universities for the page's drop-downs."""
+    """Housing areas and universities for the page's drop-downs."""
     pick = lambda t: [_node(graph, i) for i, n in graph["nodes"].items() if n["type"] == t]
-    return {"apartments": pick("apartment"), "universities": pick("university"),
+    return {"areas": pick("area"), "universities": pick("university"),
             "notice": graph["notice"]}
 
 
@@ -51,3 +51,19 @@ def find_route(graph, start, goal, method):
                 path=[_node(graph, i) for i in r["path"]], steps=r["steps"],
                 nodes_expanded=r["nodes_expanded"], legs=legs,
                 total_cost=d["total_cost"], total_minutes=d["total_minutes"])
+
+
+def commute_summary(graph, goal):
+    """Cheapest route from every housing area to `goal`, shortest trip first.
+
+    Used by the home page to show how far each area is from the university.
+    """
+    rows = []
+    for area in (n for n in graph["nodes"].values() if n["type"] == "area"):
+        r = find_route(graph, area["id"], goal, "ucs-cost")
+        if r.get("found"):
+            rows.append({"id": area["id"], "name": area["name"], "ar": area["ar"],
+                         "cost": r["total_cost"], "minutes": r["total_minutes"],
+                         "mode": r["legs"][0]["mode"]})
+    rows.sort(key=lambda x: x["minutes"])
+    return rows

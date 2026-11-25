@@ -1,5 +1,4 @@
-
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, NavLink, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth";
 
@@ -46,6 +45,14 @@ export default function Navbar() {
     document.documentElement.dataset.theme === "dark"
   );
   const [menuOpen, setMenuOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 8);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
   const { user, signOut } = useAuth();
   const navigate = useNavigate();
 
@@ -70,13 +77,12 @@ export default function Navbar() {
   const closeMenu = () => setMenuOpen(false);
 
   return (
-    <header className="nav-wrapper">
+    <header className={`nav-wrapper ${scrolled ? "is-scrolled" : ""}`}>
       <nav className="nav nav-premium">
         <Link className="brand" to="/" onClick={closeMenu}>
           <span className="brand-mark">K</span>
           <span className="brand-name">
             KEYS <i>Housing</i>
-            <small>STUDENT LIVING</small>
           </span>
         </Link>
 

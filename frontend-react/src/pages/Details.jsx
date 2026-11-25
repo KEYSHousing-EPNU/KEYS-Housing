@@ -3,7 +3,9 @@ import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import AptCard from "../components/AptCard";
 import { useFav } from "../store";
-import { apiFetch, imageUrl, primaryImage } from "../api";
+import { apiFetch, imageUrl } from "../api";
+import { toCard } from "../utils";
+import useCommute from "../useCommute";
 import { useAuth } from "../auth";
 import NotFound from "./NotFound";
 
@@ -19,6 +21,7 @@ export default function Details() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [activePhoto, setActivePhoto] = useState(0);
+  const trip = useCommute(property?.location?.district || property?.location?.city);
 
   useEffect(() => {
     let active = true;
@@ -106,27 +109,9 @@ export default function Details() {
     : [];
 
   const similar = properties
-    .filter(
-      (item) =>
-        item.property_id !== property.property_id &&
-        item.status === "Approved"
-    )
+    .filter((item) => item.property_id !== property.property_id && item.status === "Approved")
     .slice(0, 3)
-    .map((item) => ({
-      id: item.property_id,
-      name: item.title,
-      area:
-        item.location?.district ||
-        item.location?.city ||
-        "Unknown",
-      beds: item.bedrooms,
-      price: Number(item.monthly_rent),
-      match: null,
-      type: item.property_type,
-      bathrooms: item.bathrooms,
-      furnished: item.is_furnished,
-      image: primaryImage(item.images),
-    }));
+    .map(toCard);
 
   return (
     <div className="w dt-page">
@@ -179,7 +164,7 @@ export default function Details() {
           min-height: 350px;
           border-radius: 18px;
           overflow: hidden;
-          background: linear-gradient(135deg, #11529A, #296FBB);
+          background: color-mix(in srgb, var(--p) 12%, var(--bg)); color: var(--p);
           position: relative;
         }
 
@@ -200,9 +185,8 @@ export default function Details() {
           flex-direction: column;
           color: white;
           gap: .5rem;
-          background:
-            radial-gradient(circle at 75% 20%, #ffffff25, transparent 35%),
-            linear-gradient(135deg, #11529A, #296FBB);
+          background: color-mix(in srgb, var(--p) 12%, var(--bg));
+          color: var(--p);
         }
 
         .dt-placeholder span {
@@ -231,9 +215,9 @@ export default function Details() {
           height: 100%;
           display: grid;
           place-items: center;
-          color: white;
+          color: var(--p);
           font-size: 2.5rem;
-          background: linear-gradient(145deg, #296FBB, #11529A);
+          background: color-mix(in srgb, var(--p) 12%, var(--bg));
         }
 
         .dt-layout {
@@ -626,6 +610,15 @@ export default function Details() {
               <span>Capacity</span>
               <strong>{capacity}</strong>
             </div>
+
+            {trip && (
+              <div className="dt-info-row">
+                <span>To the university</span>
+                <strong>
+                  {trip.minutes} min, {trip.cost} EGP
+                </strong>
+              </div>
+            )}
 
             <div className="dt-divider" />
 

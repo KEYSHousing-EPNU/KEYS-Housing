@@ -1,5 +1,7 @@
 # KEYS-Housing
-Smart Housing and Real Estate Platform
+Smart student housing platform for **East Port Said National University** (جامعة شرق بورسعيد الأهلية).
+
+Areas covered: Port Said (Al-Sharq and Al-Arab districts), Romana, Balouza, Al-Shohada and Qantara.
 
 ```
 backend/          FastAPI + SQL Server API (login, properties, AI matching)
@@ -73,11 +75,16 @@ Every role is checked again on the server for each request (`app/security.py: re
 - Only **approved** properties are shown publicly.
 
 ## Route planner
-The AI Assistant page has a route planner (BFS / Uniform Cost Search) backed by
-`GET /api/routes/locations` and `GET /api/routes?from=apt-0&to=uni-cairo&method=bfs|ucs-cost|ucs-time`.
-It currently runs on **sample data** (`backend/app/algorithms/graph.py`), not real
-fares or timetables. Replace the nodes/edges there with real data before relying on it.
+The AI Assistant page has a route planner (BFS / Uniform Cost Search) from each
+housing area to East Port Said National University, backed by
+`GET /api/routes/locations` and
+`GET /api/routes?from=area-romana&to=uni-epnu&method=bfs|ucs-cost|ucs-time`.
 
+It uses approximate, student-reported fares and travel times
+(`backend/app/algorithms/graph.py`): Port Said 105 EGP / ~105 min by university
+bus, Romana 15 / ~8 min, Al-Shohada 10 / ~5 min, Balouza 15 / ~10 min,
+Qantara Sharq 30 / ~75 min. Edit `EDGES` in that file when prices change.
+(`keys-housing-python/` is a separate stand-alone demo with its own sample data.)
 
 ## AI Assistant
 
@@ -95,3 +102,40 @@ The current chat assistant is intent-based and rule-driven. It is **not** an
 LLM-powered chatbot and does not call an external AI provider. Its answers and
 property cards are based on supported intents and database results. An LLM
 integration can be added later using a secured server-side API key if desired.
+
+
+## View the website on your phone
+The phone and the computer must be on the same Wi-Fi.
+
+1. Start the backend as usual (`uvicorn main:app --reload` in `backend`).
+2. In `frontend-react` run `npm run dev:phone` instead of `npm run dev`.
+3. Vite prints a **Network** address, for example `http://192.168.1.20:5173`.
+   (If it does not, run `ipconfig` and use the *IPv4 Address* of your Wi-Fi.)
+4. Open that address in the phone's browser.
+
+No backend change is needed: the Vite proxy forwards `/api` and `/uploads` from
+the computer. If the page does not open, allow Node.js through Windows Firewall
+on *Private* networks.
+
+## Database notes
+- If a second account cannot register without a phone number
+  (`Violation of UNIQUE KEY ... duplicate key value is (<NULL>)`), run
+  `backend/database/fix_users_unique_nulls.sql` in SQL Server Management Studio
+  (it explains each step; it only prints the commands until you enable `EXEC`).
+- Disabling a user in the Admin panel takes effect immediately: the server
+  checks the account on every request, not only when the token is created.
+
+## Troubleshooting
+| Message | Meaning / fix |
+|---|---|
+| `Could not import module "main"` | Run `uvicorn` from inside the `backend` folder. |
+| `Error Locating Server/Instance Specified` | `KEYS_DB_SERVER` in `backend/.env` is not your SQL Server name. |
+| `/api/health` says `Database connection failed` | Same as above, or SQL Server is not running. |
+| `Unable to connect to the server` (website) | The backend is not running. |
+| `The service is temporarily unavailable` | The database is unreachable right now. |
+
+## Add the university areas to the database
+Run `backend/database/seed_locations.sql` in SQL Server Management Studio
+(select your KEYS database first). It adds Port Said (Al-Sharq, Al-Arab), Romana,
+Qantara, Balouza and Al-Shohada to the `Locations` table, so owners can pick them
+when adding a property. It is safe to run twice.

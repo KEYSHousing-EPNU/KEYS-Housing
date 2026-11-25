@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { formatDate } from "../utils";
+import { Drawer } from "@lucasmarkes/hairline/react";
 import { apiFetch } from "../api";
-
-const formatDate = (value) =>
-  value ? new Date(value).toLocaleDateString("en-GB") : "—";
+import EmptyState from "../components/EmptyState";
 
 // Student-only page (guarded in App.jsx and again by the server).
 export default function MyRequests() {
@@ -38,12 +38,13 @@ export default function MyRequests() {
       ) : items === null ? (
         <p className="mu">Loading...</p>
       ) : items.length === 0 ? (
-        <div className="cd empty">
-          <p className="mu">You have not contacted any owner yet.</p>
-          <Link className="b" to="/explore">
-            Explore properties
-          </Link>
-        </div>
+        <EmptyState
+          figure={<Drawer label="An empty drawer" />}
+          title="No requests yet"
+          text="You have not contacted any owner yet."
+          to="/explore"
+          action="Explore properties"
+        />
       ) : (
         <div className="cd sec tw">
           <table>

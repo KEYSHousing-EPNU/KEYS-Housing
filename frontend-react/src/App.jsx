@@ -1,21 +1,26 @@
+import { lazy, Suspense } from "react";
 import { Routes, Route, useLocation } from "react-router-dom";
 import useScrollReveal from "./useScrollReveal";
 import Navbar from "./components/Navbar";
 import Footer from "./components/Footer";
-import Home from "./pages/Home";
-import Explore from "./pages/Explore";
-import Details from "./pages/Details";
-import Favorites from "./pages/Favorites";
-import Auth from "./pages/Auth";
-import AI from "./pages/AI";
-import How from "./pages/How";
-import About from "./pages/About";
-import Contact from "./pages/Contact";
-import Owner from "./pages/Owner";
-import Admin from "./pages/Admin";
-import MyRequests from "./pages/MyRequests";
 import RequireRole from "./components/RequireRole";
-import NotFound from "./pages/NotFound";
+import ErrorBoundary from "./components/ErrorBoundary";
+import ScrollToTop from "./components/ScrollToTop";
+
+// Each page is loaded when it is first opened, so the first visit downloads less.
+const Home = lazy(() => import("./pages/Home"));
+const Explore = lazy(() => import("./pages/Explore"));
+const Details = lazy(() => import("./pages/Details"));
+const Favorites = lazy(() => import("./pages/Favorites"));
+const Auth = lazy(() => import("./pages/Auth"));
+const AI = lazy(() => import("./pages/AI"));
+const How = lazy(() => import("./pages/How"));
+const About = lazy(() => import("./pages/About"));
+const Contact = lazy(() => import("./pages/Contact"));
+const Owner = lazy(() => import("./pages/Owner"));
+const Admin = lazy(() => import("./pages/Admin"));
+const MyRequests = lazy(() => import("./pages/MyRequests"));
+const NotFound = lazy(() => import("./pages/NotFound"));
 
 export default function App() {
   const location = useLocation();
@@ -23,8 +28,11 @@ export default function App() {
 
   return (
     <>
+      <ScrollToTop />
       <Navbar />
       <div key={location.pathname} className="page-enter">
+      <ErrorBoundary key={location.pathname}>
+      <Suspense fallback={<div className="w"><p className="mu" role="status">Loading...</p></div>}>
       <Routes location={location}>
         <Route path="/" element={<Home />} />
         <Route path="/explore" element={<Explore />} />
@@ -63,6 +71,8 @@ export default function App() {
         />
         <Route path="*" element={<NotFound />} />
       </Routes>
+      </Suspense>
+      </ErrorBoundary>
       </div>
       <Footer />
     </>
